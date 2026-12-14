@@ -1,7 +1,7 @@
 // SAP PM KPIs: settings per project, daily Excel upload (one file for every bloc), Performance / Quality figures,
 // KPI page tab, dashboard tiles and the meeting panel. Score rules are shared with the minutes and e-mails (mom.js).
 import { t, getLang, locale } from './i18n.js';
-import { kpiStatus, sapScore, sapName, sapFigures, sapFigStatus, SAP_GROUPS } from './mom.js';
+import { sapKpiStatus as kpiStatus, sapScore, sapName, sapFigures, sapFigStatus, SAP_GROUPS } from './mom.js';
 import {
   sb, state, icon, esc, today, addDays, toast, busy, q, openDialog, dialogHead, canManage, isAdmin, activeProjects, projectById,
   loadScript, saveBlob, fileStamp, slug, fmtDate, blocsOf, blocName, errText, canDefineKpis,

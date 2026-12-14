@@ -27,18 +27,28 @@ export function kpiStatus(k, v) {
   if (k.direction === 'lower') { if (x <= tg) return 'good'; if (w !== null && x <= w) return 'warn'; return 'bad'; }
   if (x >= tg) return 'good'; if (w !== null && x >= w) return 'warn'; return 'bad';
 }
-// SAP PM KPIs: each group's global figure = KPIs on target ÷ KPIs that count, have a target and a value
+// SAP PM KPIs: each group's global figure = KPIs in the target (conforme + à surveiller) ÷ KPIs that count, have a target and a value
 // (a KPI with no value that day, "NA", is left out, as in the weekly SAP report).
 export const SAP_GROUPS = ['performance', 'quality'];
 export const sapName = (k, lang = getLang()) => (lang === 'en' ? k.name_en || k.name_fr : k.name_fr || k.name_en) || k.code;
+// Status of one SAP KPI: fixed 5-point margin around the target (the KPI's own "yellow limit" is not used).
+// Target min X: ≥ X conforme, X-5 to <X à surveiller, < X-5 hors objectif. Target max X: ≤ X conforme, >X to X+5 à surveiller, > X+5 hors objectif.
+export const SAP_MARGIN = 5;
+export function sapKpiStatus(k, v) {
+  if (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) || k.target === null || k.target === undefined) return 'none';
+  const x = Number(v), tg = Number(k.target);
+  if (k.direction === 'lower') return x <= tg ? 'good' : x <= tg + SAP_MARGIN ? 'warn' : 'bad';
+  return x >= tg ? 'good' : x >= tg - SAP_MARGIN ? 'warn' : 'bad';
+}
+// "Dans la cible" = conforme + à surveiller; only hors objectif is left out (and listed as off target).
 export function sapScore(kpis, valueOf) {
   const out = {};
   for (const g of SAP_GROUPS) {
     const list = kpis.filter((k) => k.active !== false && k.grp === g);
-    const judged = list.filter((k) => k.counts !== false && kpiStatus(k, valueOf(k)) !== 'none');
-    const good = judged.filter((k) => kpiStatus(k, valueOf(k)) === 'good');
+    const judged = list.filter((k) => k.counts !== false && sapKpiStatus(k, valueOf(k)) !== 'none');
+    const good = judged.filter((k) => ['good', 'warn'].includes(sapKpiStatus(k, valueOf(k))));
     out[g] = { pct: judged.length ? Math.round((good.length / judged.length) * 100) : null, good: good.length, n: judged.length,
-      off: list.filter((k) => ['bad', 'warn'].includes(kpiStatus(k, valueOf(k)))) };
+      off: list.filter((k) => sapKpiStatus(k, valueOf(k)) === 'bad') };
   }
   return out;
 }
