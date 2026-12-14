@@ -24,7 +24,7 @@ async function loadSapValues(kpiIds, blocIds, from, to) {
   return q(sb.from('sap_values').select('*').in('sap_kpi_id', kpiIds).in('bloc_id', blocIds).gte('day', from).lte('day', to).limit(20000));
 }
 
-// ───────── Settings: targets, direction, yellow limit, counted or not; global targets ─────────
+// ───────── Settings: targets, direction, counted or not; global targets ─────────
 export async function sapSetupDialog(projectId, onSaved) {
   const project = projectById(projectId);
   let rows = (await loadSapKpis([projectId])).map((k) => ({ ...k }));
@@ -35,10 +35,9 @@ export async function sapSetupDialog(projectId, onSaved) {
     <td><input class="input" data-f="unit" value="${esc(k.unit)}" style="width:64px" aria-label="${esc(t('kpiUnit'))}"></td>
     <td><select class="input" data-f="direction" aria-label="${esc(t('kpiBetter'))}"><option value="higher" ${k.direction === 'higher' ? 'selected' : ''}>${esc(t('kpiHigher'))}</option><option value="lower" ${k.direction === 'lower' ? 'selected' : ''}>${esc(t('kpiLower'))}</option></select></td>
     <td><input class="input num" type="number" step="any" data-f="target" value="${esc(num(k.target))}" style="width:90px" aria-label="${esc(t('kpiTarget'))}"></td>
-    <td><input class="input num" type="number" step="any" data-f="warn" value="${esc(num(k.warn))}" style="width:90px" aria-label="${esc(t('sapYellow'))}"></td>
     <td style="text-align:center"><input type="checkbox" data-f="counts" ${k.counts ? 'checked' : ''} aria-label="${esc(t('sapCounts'))}"></td>
     <td style="text-align:center"><input type="checkbox" data-f="active" ${k.active ? 'checked' : ''} aria-label="${esc(t('active'))}"></td></tr>`;
-  const group = (g) => `<h3 class="sap-grp-h">${esc(t(`sap_${g}`))}</h3><div class="table-wrap"><table class="table sap-setup"><thead><tr><th>${esc(t('code'))}</th><th>${esc(t('name'))} (FR / EN)</th><th>${esc(t('kpiUnit'))}</th><th>${esc(t('kpiBetter'))}</th><th>${esc(t('kpiTarget'))}</th><th>${esc(t('sapYellow'))}</th><th>${esc(t('sapCounts'))}</th><th>${esc(t('active'))}</th></tr></thead>
+  const group = (g) => `<h3 class="sap-grp-h">${esc(t(`sap_${g}`))}</h3><div class="table-wrap"><table class="table sap-setup"><thead><tr><th>${esc(t('code'))}</th><th>${esc(t('name'))} (FR / EN)</th><th>${esc(t('kpiUnit'))}</th><th>${esc(t('kpiBetter'))}</th><th>${esc(t('kpiTarget'))}</th><th>${esc(t('sapCounts'))}</th><th>${esc(t('active'))}</th></tr></thead>
     <tbody>${rows.map((k, i) => (k.grp === g ? row(k, i) : '')).join('')}</tbody></table></div>`;
   const blocs = blocsOf(projectId, true);
   openDialog(`<form method="dialog" novalidate class="stack">${dialogHead(t('sapSetup'), `${esc(project?.code || '')} · ${esc(project?.name || '')}`)}
@@ -62,7 +61,7 @@ export async function sapSetupDialog(projectId, onSaved) {
         const toNum = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
         for (const k of rows) {
           await q(sb.from('sap_kpis').update({ name_fr: String(k.name_fr).trim(), name_en: String(k.name_en).trim(), unit: String(k.unit).trim(), direction: k.direction,
-            target: toNum(k.target), warn: toNum(k.warn), counts: Boolean(k.counts), active: Boolean(k.active) }).eq('id', k.id).select('id'));
+            target: toNum(k.target), counts: Boolean(k.counts), active: Boolean(k.active) }).eq('id', k.id).select('id'));
         }
         const { error } = await sb.rpc('set_sap_targets', { p_project: projectId, p_perf: toNum(f.elements.perf.value), p_qual: toNum(f.elements.qual.value) });
         if (error) throw error;

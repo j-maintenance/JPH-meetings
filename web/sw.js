@@ -1,5 +1,5 @@
 // App-shell cache: the app opens even with a weak connection. Data calls are never cached.
-const CACHE = 'jph-meetings-v58';
+const CACHE = 'jph-meetings-v59';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'core.js', 'actions.js', 'meetings.js', 'exports.js', 'mom.js', 'kpis.js', 'sap.js', 'sap-parse.js', 'users-import.js', 'actions-import.js', 'ics.js', 'minutes-sync.js', 'outlook-import.js', 'i18n.js', 'config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'brand/jesa-logo.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

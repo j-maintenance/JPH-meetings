@@ -69,8 +69,8 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
 - SAP PM KPIs: `sap_kpis` (22 per project, seeded by `sap_kpis_seed`, codes P01–P14 performance, Q01–Q08 quality),
   `sap_values` (kpi, bloc, day), `projects.sap_target_perf/qual` (`set_sap_targets`). Score rule `sapScore` / `sapFigures`
   in `mom.js` (in the target ÷ counted KPIs with target and value; latest upload ≤ day, 7 days back). KPI status `sapKpiStatus`
-  (2026-12-14): fixed 5-point margin — min X: ≥X conforme, X-5…<X à surveiller, <X-5 hors objectif; max X mirrored; the per-KPI
-  "yellow limit" is no longer used. "Dans la cible" = conforme + à surveiller; off-target list = hors objectif only. UI and Excel upload
+  (2026-12-14): fixed 5-point margin — min X: ≥X conforme, X-5…<X à surveiller, <X-5 hors objectif; max X mirrored; the "Limite jaune"
+  column was removed from the SAP settings (`sap_kpis.warn` stays in the database, unused). "Dans la cible" = conforme + à surveiller; off-target list = hors objectif only. UI and Excel upload
   (header cells start with the code; rows matched on `sap_entity`) in `web/sap.js`.
 - Accounts: a password set by an admin for someone else is temporary (`profiles.must_change_password`; the app shows
   `renderMustChange` until the user sets their own). Welcome / temporary-password e-mails: `admin_send_login` →
