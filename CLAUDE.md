@@ -252,10 +252,8 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
   Summary (latest, average, best / worst by direction, days on target = status good) + line chart: points coloured by `sapKpiStatus`,
   dashed target, dotted watch limit (target ∓ `SAP_MARGIN`), axis starts at the first upload when later than the period start; "View as
   table" toggle. Each chart on the tab is dropped on its own (`dropChart` in kpis.js) so redrawing one keeps the other.
-- Home page = my actions (2026-12-21): "related to me" = I own (`owner_id`), I created (`created_by`) or raised in a meeting I chair or own
-  (`meeting_id` in `loadMyMeetingIds()`: meetings with `chair_id` = me or `owner_ids` containing me, cached 60 s). `relatedToMe(query, kind)`
-  in core.js, kinds `MINE_KINDS` = '1' (any) / 'own' / 'created' / 'meetings'. Dashboard figures, "Needs attention" action counts and the
-  "My actions" panel (tabs All / I own / I created / My meetings with counts, 8 open rows, tab remembered in `localStorage myKind`) all use it;
-  their links open Actions with `mine=…`. Actions page keeps showing everything by default; filter "Related to me" (`f.mine`) narrows it.
-  The trend charts at the bottom of the home page stay team-wide.
-
+- Home page = actions I own (2026-12-21, owner only at the user's request): dashboard figures, the "Needs attention" action counts and
+  "My open actions" (8 rows) use `relatedToMe(query, 'own')`; their links open Actions with `mine=own`. The meeting rows of "Needs attention"
+  stay (minutes to review, my meetings left planned). The trend charts at the bottom stay team-wide.
+- Actions page filter "Related to me" (`f.mine`, `MINE_KINDS` = '1' any / 'own' / 'created' / 'meetings'; `relatedToMe` + `loadMyMeetingIds()`
+  in core.js: meetings with `chair_id` = me or `owner_ids` containing me, cached 60 s). The page still shows everything by default.
