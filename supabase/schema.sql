@@ -207,7 +207,7 @@ $$;
 
 -- Usernames map to internal addresses for Supabase Auth (no e-mail is sent to them).
 create or replace function public.username_email(p_username text) returns text
-language sql immutable as $$ select lower(trim(p_username)) || '@jph-meetings.local' $$;
+language sql immutable set search_path = public as $$ select lower(trim(p_username)) || '@jph-meetings.local' $$;
 
 -- ───────────────────────── User management (admin) ─────────────────────────
 
@@ -1934,6 +1934,33 @@ exception when duplicate_object then null; end $$;
 
 -- The e-mail job (secret / service_role key) reads every table and view, including ones added above.
 grant select on all tables in schema public to service_role;
+
+-- Security clean-up (2026-12-21): who may call the database functions. Kept last so it also covers
+-- functions added above. Postgres lets everyone (PUBLIC, so also the anon key) run a new function;
+-- here: nobody calls trigger functions directly (triggers still fire), signed-in users call the rest,
+-- and only the three login-page / hub-page functions stay open without a login.
+do $$ declare r record; begin
+  for r in
+    select p.oid::regprocedure as sig, p.proname, p.prorettype = 'trigger'::regtype as trg
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+  loop
+    execute format('revoke execute on function %s from public, anon', r.sig);
+    if r.proname in ('dispatch_email_job') then
+      continue;  -- only the database itself (trigger email_request_dispatch)
+    end if;
+    execute format('grant execute on function %s to service_role', r.sig);
+    if r.trg then
+      execute format('revoke execute on function %s from authenticated', r.sig);
+    elsif r.proname not in ('sap_kpis_seed', 'username_email') then
+      execute format('grant execute on function %s to authenticated', r.sig);
+    end if;
+  end loop;
+end $$;
+grant execute on function public.request_password_reset(text) to anon;
+grant execute on function public.reset_password(text, text) to anon;
+grant execute on function public.submit_idea(text, text, text, text, text, text) to anon;
 
 -- Make the API (PostgREST) see new tables and columns right away.
 notify pgrst, 'reload schema';

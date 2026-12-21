@@ -235,3 +235,7 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
   (`parsePeople` in users-import.js; same review: matched by e-mail, then full name in any order). Preview: tick the project(s)
   (JPH = all projects) + one role for the ticked people, untick rows; new people get accounts (welcome e-mail off by default),
   existing accounts only gain the projects they are not in (their other roles and details stay).
+- Function permissions (2026-12-21): the last block of `schema.sql` revokes EXECUTE from PUBLIC / anon on every function in
+  `public`, grants it to `authenticated` + `service_role` (trigger functions: nobody calls them directly; `sap_kpis_seed`,
+  `username_email`: service role only; `dispatch_email_job`: database only), and re-opens only `request_password_reset`,
+  `reset_password`, `submit_idea` to anon. A new function the anon key must call needs its own grant there.
