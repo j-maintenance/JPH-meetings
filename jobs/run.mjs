@@ -140,8 +140,8 @@ async function processMinutes() {
 }
 
 // ───────── User guide PDFs ─────────
-// Kept in the database table app_files (service role only), not in the repository: the repository is public and
-// the screenshots in the guide show real names and actions. jobs/assets/<file> is used instead when it exists (tests).
+// Kept in the private Storage bucket "guides" (else table app_files), not in the repository: the repository is public
+// and the screenshots in the guide show real names and actions. jobs/assets/<file> is used instead when it exists (tests).
 // The guide in the person's app language (French or English) plus the Arabic one.
 const GUIDES = { fr: 'guide-utilisateur-fr.pdf', en: 'user-guide-en.pdf', ar: 'user-guide-ar.pdf' };
 const guideCache = {};
@@ -149,9 +149,15 @@ async function guideFile(code) {
   if (!guideCache[code]) {
     const local = path.join(HERE, 'assets', GUIDES[code]);
     let content = await fs.readFile(local).catch(() => null);
+    // Private Storage bucket "guides" (uploaded in the Supabase dashboard; a re-upload may add "_1" to the name).
+    for (const name of [GUIDES[code], GUIDES[code].replace('.pdf', '_1.pdf')]) {
+      if (content) break;
+      const { data } = await sb.storage.from('guides').download(name);
+      if (data) content = Buffer.from(await data.arrayBuffer());
+    }
     if (!content) {
       const row = must(await sb.from('app_files').select('content').eq('name', GUIDES[code]).maybeSingle());
-      if (!row) throw new Error(`User guide ${GUIDES[code]} is missing from app_files`);
+      if (!row) throw new Error(`User guide ${GUIDES[code]} is missing (bucket guides / app_files)`);
       content = Buffer.from(row.content, 'base64');
     }
     guideCache[code] = { filename: `JESA-AM-BU-Meetings-guide-${code.toUpperCase()}.pdf`, content };
