@@ -246,3 +246,10 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
   Rows: minutes to review (closed in the last 60 days, I am an owner, review on, no `email_requests` row — same rule as the meeting
   page), my meetings still `planned` 12 h after their start, high / critical overdue actions, actions overdue > 30 days (link
   `overdue=1&due_to=…`). Max 3 meeting rows per kind, then "+n more". Follows the dashboard project ticks. Texts `attn*` in i18n.js.
+- SAP trend per KPI (2026-12-21): KPIs › SAP KPIs, section "Trend per KPI" under the two tables (`kpiTrend` in sap.js). KPI select
+  (optgroups Performance / Quality) + period 30 / 90 / 180 / 365 days, kept in the address (`&kpi=CODE&kdays=N`); clicking / Enter on a
+  table row (`.kt-row`, `data-kt` = sap_kpis id, a uuid: compare as strings) selects it and scrolls there. Default = first off-target KPI.
+  Summary (latest, average, best / worst by direction, days on target = status good) + line chart: points coloured by `sapKpiStatus`,
+  dashed target, dotted watch limit (target ∓ `SAP_MARGIN`), axis starts at the first upload when later than the period start; "View as
+  table" toggle. Each chart on the tab is dropped on its own (`dropChart` in kpis.js) so redrawing one keeps the other.
+

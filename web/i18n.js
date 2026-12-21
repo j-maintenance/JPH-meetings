@@ -207,7 +207,7 @@ Object.assign(T.en, {
   sapNoBlocMatch: 'No row matches a bloc. Check the names in column A against Admin › Projects (SAP name).',
   sapNoData: 'No SAP figures uploaded for this day yet.', sapOffList: '{n} KPI(s) off target', sapAllOk: 'All KPIs on target',
   sapVsPrev: 'vs previous', sapVsWeek: 'vs a week before', sapNoEntityInfo: 'This bloc is not linked to a row of the SAP file yet (Admin › Projects › Edit › SAP name).',
-  sapFiguresOf: 'Figures of {d}', sapLatest: 'latest upload', sapOnTarget: '{n} / {total} on target', sapNotCounted: 'not counted', sapTrend: 'Performance and quality, last 30 days',
+  sapFiguresOf: 'Figures of {d}', sapLatest: 'latest upload', sapOnTarget: '{n} / {total} on target', sapNotCounted: 'not counted', sapTrend: 'Performance and quality, last 30 days', sapKpiTrend: 'Trend per KPI', ktKpi: 'KPI', ktPeriod: 'Period', ktDaysN: 'Last {n} days', ktSince: 'Since {d} (first upload)', ktLatest: 'Latest', ktAvg: 'Average', ktBest: 'Best', ktWorst: 'Worst', ktOnTarget: 'Days on target', ktWatchLine: 'Watch limit', ktNoData: 'No values for this KPI in this period.', ktRowHint: 'Click a KPI to see its trend',
   sapOffTarget: 'Off target', mailVsWeek: 'vs last week',
   // KPIs
   chartsTitle: 'Trends', chartByProject: 'Actions per project', chartByProjectSub: 'overdue, open on time, closed in the last 30 days',
@@ -465,7 +465,7 @@ Object.assign(T.fr, {
   sapNoBlocMatch: 'Aucune ligne ne correspond à un bloc. Vérifiez les noms de la colonne A dans Admin › Projets (nom SAP).',
   sapNoData: 'Aucun chiffre SAP importé pour ce jour.', sapOffList: '{n} KPI hors cible', sapAllOk: 'Tous les KPI dans la cible',
   sapVsPrev: 'vs précédent', sapVsWeek: 'vs une semaine avant', sapNoEntityInfo: "Ce bloc n'est pas encore relié à une ligne du fichier SAP (Admin › Projets › Modifier › nom SAP).",
-  sapFiguresOf: 'Chiffres du {d}', sapLatest: 'dernier import', sapOnTarget: '{n} / {total} dans la cible', sapNotCounted: 'non compté', sapTrend: 'Performance et qualité, 30 derniers jours',
+  sapFiguresOf: 'Chiffres du {d}', sapLatest: 'dernier import', sapOnTarget: '{n} / {total} dans la cible', sapNotCounted: 'non compté', sapTrend: 'Performance et qualité, 30 derniers jours', sapKpiTrend: 'Tendance par KPI', ktKpi: 'KPI', ktPeriod: 'Période', ktDaysN: '{n} derniers jours', ktSince: 'Depuis le {d} (premier import)', ktLatest: 'Dernière valeur', ktAvg: 'Moyenne', ktBest: 'Meilleure', ktWorst: 'Moins bonne', ktOnTarget: 'Jours conformes', ktWatchLine: 'Limite à surveiller', ktNoData: 'Aucune valeur pour ce KPI sur cette période.', ktRowHint: 'Cliquez sur un KPI pour voir sa tendance',
   sapOffTarget: 'Hors cible', mailVsWeek: 'vs semaine dernière',
   chartsTitle: 'Tendances', chartByProject: 'Actions par projet', chartByProjectSub: 'en retard, ouvertes dans les délais, clôturées sur 30 jours',
   chartOpenOnTime: 'Ouvertes dans les délais', chartClosed30: 'Clôturées (30 j)', chartOverdueOwner: 'Actions en retard par responsable', chartTop10: '10 premiers',

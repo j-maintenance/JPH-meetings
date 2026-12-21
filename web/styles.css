@@ -1054,3 +1054,21 @@ html[data-look="soft"] .shell:not(.side-collapsed) .side-head .brand-name { font
 .attn-item.info { border-inline-start-color: var(--primary); } .attn-item.info > .icon:first-child { color: var(--primary); }
 .attn-item.old > .icon:first-child { color: var(--text-2); }
 .attn-more { align-self: center; padding: 0 var(--s4); }
+
+/* ─── SAP tab: trend per KPI (2026-12-21) ─── */
+.sap-table tr.kt-row { cursor: pointer; transition: background var(--ease); }
+.sap-table tr.kt-row:hover { background: #F8FAFD; }
+.sap-table tr.kt-row.kt-on { background: var(--primary-soft); }
+.sap-table tr.kt-row.kt-on .code { text-decoration: underline; text-underline-offset: 3px; }
+.kt-hint { margin-top: var(--s3); display: flex; align-items: center; gap: 6px; }
+.kt-hint .icon { width: 16px; height: 16px; }
+.sap-kt { scroll-margin-top: 80px; }
+.sap-kt-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); margin-bottom: var(--s4); }
+.sap-kt-tools .kt-kpi { flex: 1 1 360px; min-width: 0; }
+.sap-kt-tools .kt-days { flex: 0 1 200px; }
+.sap-kt-tools .btn { margin-inline-start: auto; }
+.kt-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s3); }
+.kt-code { font-weight: 700; color: var(--primary); font-family: var(--font-num); }
+.kt-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: var(--s4); }
+.kt-stat { display: grid; gap: 2px; padding: var(--s3) var(--s4); background: var(--surface); }
+.kt-stat strong { font-family: var(--font-num); font-size: 20px; }

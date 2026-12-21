@@ -214,6 +214,7 @@ export async function chartLib() {
 const charts = new Set();
 export function destroyCharts() { charts.forEach((c) => c.destroy()); charts.clear(); }
 export function track(c) { charts.add(c); return c; }
+export function dropChart(c) { if (c) { c.destroy(); charts.delete(c); } }
 
 const BLOC_COLORS = [SERIES.blue, SERIES.orange, SERIES.aqua, '#7c5cd6'];
 function kpiChart(C, canvas, k, days, vals, blocs) {

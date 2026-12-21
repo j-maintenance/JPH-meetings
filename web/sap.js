@@ -1,12 +1,12 @@
 // SAP PM KPIs: settings per project, daily Excel upload (one file for every bloc), Performance / Quality figures,
 // KPI page tab, dashboard tiles and the meeting panel. Score rules are shared with the minutes and e-mails (mom.js).
 import { t, getLang, locale } from './i18n.js';
-import { sapKpiStatus as kpiStatus, sapScore, sapName, sapFigures, sapFigStatus, SAP_GROUPS } from './mom.js';
+import { sapKpiStatus as kpiStatus, sapScore, sapName, sapFigures, sapFigStatus, SAP_GROUPS, SAP_MARGIN } from './mom.js';
 import {
   sb, state, icon, esc, today, addDays, toast, busy, q, openDialog, dialogHead, canManage, isAdmin, activeProjects, projectById,
   loadScript, saveBlob, fileStamp, slug, fmtDate, blocsOf, blocName, errText, canDefineKpis,
 } from './core.js';
-import { chartLib, track, destroyCharts, SERIES, kpiBadge, countUp } from './kpis.js';
+import { chartLib, track, dropChart, SERIES, kpiBadge, countUp } from './kpis.js';
 import { parseSapSheet as parseFile, csvIntoWorkbook, sapRows } from './sap-parse.js';
 
 const EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
@@ -252,18 +252,26 @@ export async function renderSapTab(body, { projectId, blocId, day, actions }) {
     <div class="sap-figs sap-figs-top">${SAP_GROUPS.map((g) => figCard(t(`sap_${g}`), fig.score[g].pct, targets[g], delta(g), true)).join('')}</div>
     <div class="sap-tables">${SAP_GROUPS.map((g) => `<section class="sap-tbl-box"><div class="sec-head"><h2 class="section-title">${esc(t(`sap_${g}`))}</h2><span class="small muted">${esc(t('sapOnTarget', { n: fig.score[g].good, total: fig.score[g].n }))}</span></div>
       <div class="table-wrap"><table class="table sap-table"><thead><tr><th>${esc(t('code'))}</th><th>${esc(t('kpis'))}</th><th class="r">${esc(t('kpiValue'))}</th><th class="r">${esc(t('kpiTarget'))}</th><th>${esc(t('status'))}</th></tr></thead><tbody>
-      ${kpis.filter((k) => k.grp === g).map((k) => { const v = fig.valueOf(k); const st = kpiStatus(k, v); return `<tr class="kst-row-${st}"><td class="num code">${esc(k.code)}</td><td>${esc(sapName(k))}${k.counts ? '' : ` <span class="small muted">· ${esc(t('sapNotCounted'))}</span>`}</td>
-        <td class="num r val">${esc(fmtV(k, v))}</td><td class="num r muted">${esc(tgt(k))}</td><td>${kpiBadge(st)}</td></tr>`; }).join('')}</tbody></table></div></section>`).join('')}</div>`
+      ${kpis.filter((k) => k.grp === g).map((k) => { const v = fig.valueOf(k); const st = kpiStatus(k, v); return `<tr class="kst-row-${st} kt-row" data-kt="${k.id}" tabindex="0" title="${esc(t('ktRowHint'))}"><td class="num code">${esc(k.code)}</td><td>${esc(sapName(k))}${k.counts ? '' : ` <span class="small muted">· ${esc(t('sapNotCounted'))}</span>`}</td>
+        <td class="num r val">${esc(fmtV(k, v))}</td><td class="num r muted">${esc(tgt(k))}</td><td>${kpiBadge(st)}</td></tr>`; }).join('')}</tbody></table></div></section>`).join('')}</div>
+    <p class="small muted kt-hint">${icon('chart')} ${esc(t('ktRowHint'))}</p>`
     : `<div class="card empty" style="margin-top:var(--s4)">${icon('chart')}<p>${esc(t('sapNoData'))}</p>${manage ? `<button class="btn primary" type="button" id="sapUp2">${esc(t('sapUpload'))}</button>` : ''}</div>`}
+    ${kpis.length ? `<section class="sap-kt" id="sapKt" aria-labelledby="ktH"><h2 class="section-title" id="ktH">${esc(t('sapKpiTrend'))}</h2>
+      <div class="sap-kt-tools">
+        <label class="field kt-kpi"><span class="lbl">${esc(t('ktKpi'))}</span><select class="input" id="ktKpi">${SAP_GROUPS.map((g) => `<optgroup label="${esc(t(`sap_${g}`))}">${kpis.filter((k) => k.grp === g).map((k) => `<option value="${k.id}">${esc(k.code)} · ${esc(sapName(k))}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        <label class="field kt-days"><span class="lbl">${esc(t('ktPeriod'))}</span><select class="input" id="ktDays">${[30, 90, 180, 365].map((n) => `<option value="${n}">${esc(t('ktDaysN', { n }))}</option>`).join('')}</select></label>
+        <button class="btn ghost sm" type="button" id="ktTable" aria-pressed="false">${icon('actions')}${esc(t('viewTable'))}</button>
+      </div>
+      <div id="ktBody"></div></section>` : ''}
     <h2 class="section-title">${esc(t('sapTrend'))}</h2>
     <div class="row" style="justify-content:flex-end;margin-bottom:var(--s2)"><button class="btn ghost sm" type="button" id="sapTable" aria-pressed="false">${icon('actions')}${esc(t('viewTable'))}</button></div>
     <div id="sapTrend"></div>`;
   document.getElementById('sapUp2')?.addEventListener('click', () => sapUploadDialog(reload, day));
   countUp(body);
   const trend = document.getElementById('sapTrend');
-  let tableMode = false;
+  let tableMode = false, mainChart = null;
   const draw = async () => {
-    destroyCharts();
+    dropChart(mainChart); mainChart = null;
     if (tableMode) {
       trend.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>${esc(t('day'))}</th><th>${esc(t('sap_performance'))}</th><th>${esc(t('sap_quality'))}</th></tr></thead><tbody>
         ${[...series].reverse().filter((x) => x.perf !== null || x.qual !== null).map((x) => `<tr><td>${esc(fmtDate(x.d))}</td><td class="num kst-c-${sapFigStatus(x.perf, targets.performance)}">${esc(pctTxt(x.perf))}</td><td class="num kst-c-${sapFigStatus(x.qual, targets.quality)}">${esc(pctTxt(x.qual))}</td></tr>`).join('') || `<tr><td colspan="3" class="muted">—</td></tr>`}</tbody></table></div>`;
@@ -272,7 +280,7 @@ export async function renderSapTab(body, { projectId, blocId, day, actions }) {
     trend.innerHTML = `<figure class="card kpi-chart wide"><figcaption><strong>${esc(t('sapTrend'))}</strong><span class="small muted">${esc(bloc.name)}</span></figcaption><div class="chart-box tall"><canvas role="img" aria-label="${esc(t('sapTrend'))}"></canvas></div></figure>`;
     const C = await chartLib();
     const line = (label, data, color) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, tension: 0.25, spanGaps: true, pointRadius: 4, pointHoverRadius: 6, pointBorderColor: '#fff', pointBorderWidth: 2 });
-    track(new C(trend.querySelector('canvas'), { type: 'line', data: { labels: days.map((d) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: '2-digit', month: 'short' })), datasets: [
+    mainChart = track(new C(trend.querySelector('canvas'), { type: 'line', data: { labels: days.map((d) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: '2-digit', month: 'short' })), datasets: [
       line(t('sap_performance'), series.map((x) => x.perf), SERIES.blue), line(t('sap_quality'), series.map((x) => x.qual), SERIES.orange),
       { label: t('kpiTarget'), data: days.map(() => Number(targets.performance)), borderColor: SERIES.target, borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 }] },
       options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
@@ -280,6 +288,7 @@ export async function renderSapTab(body, { projectId, blocId, day, actions }) {
         scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { min: 0, max: 100, ticks: { callback: (v) => `${v} %` }, grid: { color: SERIES.grid } } } } }));
   };
   await draw();
+  if (kpis.length) kpiTrend({ kpis, blocId, bloc, day, fig });
   const tb = document.getElementById('sapTable');
   tb.onclick = () => { tableMode = !tableMode; tb.setAttribute('aria-pressed', String(tableMode)); tb.innerHTML = `${icon(tableMode ? 'chart' : 'actions')}${esc(t(tableMode ? 'viewCharts' : 'viewTable'))}`; draw(); };
   document.getElementById('sapXls').onclick = (e) => busy(e.currentTarget, async () => {
@@ -300,3 +309,80 @@ export async function renderSapTab(body, { projectId, blocId, day, actions }) {
     saveBlob(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `SAP_KPI_${slug(project?.code)}_${slug(bloc.name)}_${fileStamp()}.xlsx`);
   }, t('preparing'));
 }
+
+// ───────── KPI page, SAP tab: trend of one KPI ─────────
+// Pick a code (or click a row of the tables) and a period. Points are coloured by status (on target / watch / off target);
+// dashed line = target, dotted line = watch limit (target ∓ SAP_MARGIN). The choice is kept in the address (&kpi=CODE&kdays=N).
+function kpiTrend({ kpis, blocId, bloc, day, fig }) {
+  const sel = document.getElementById('ktKpi'), per = document.getElementById('ktDays'), body = document.getElementById('ktBody'), tb = document.getElementById('ktTable');
+  if (!sel || !body) return;
+  const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+  const byCode = kpis.find((k) => k.code === qs.get('kpi'));
+  const firstOff = kpis.find((k) => kpiStatus(k, fig.valueOf?.(k)) === 'bad');
+  sel.value = String((byCode || firstOff || kpis[0]).id);
+  if ([30, 90, 180, 365].includes(Number(qs.get('kdays')))) per.value = qs.get('kdays');
+  let chart = null, tableMode = false, token = 0;
+  const stColor = { good: '#047857', warn: '#B45309', bad: SERIES.late, none: SERIES.blue };
+  const remember = (k) => {
+    const [path, raw = ''] = location.hash.split('?'); const p = new URLSearchParams(raw);
+    p.set('kpi', k.code); p.set('kdays', per.value); p.delete('r');
+    history.replaceState(null, '', `${path}?${p.toString()}`);
+    document.querySelectorAll('.kt-row').forEach((r) => r.classList.toggle('kt-on', r.dataset.kt === String(k.id)));
+  };
+  const show = async () => {
+    const my = ++token;
+    const k = kpis.find((x) => String(x.id) === sel.value); if (!k) return;
+    remember(k);
+    const n = Number(per.value), from = addDays(day, -(n - 1));
+    const rows = await q(sb.from('sap_values').select('day, value').eq('sap_kpi_id', k.id).eq('bloc_id', blocId).gte('day', from).lte('day', day).order('day').limit(1000));
+    if (my !== token || !body.isConnected) return;
+    dropChart(chart); chart = null;
+    const pts = rows.filter((r) => r.value !== null && r.value !== '' && !Number.isNaN(Number(r.value))).map((r) => ({ d: r.day, v: Number(r.value), st: kpiStatus(k, r.value) }));
+    const lower = k.direction === 'lower', hasT = k.target !== null && k.target !== undefined;
+    const last = pts[pts.length - 1];
+    const vals = pts.map((p) => p.v);
+    const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+    const best = vals.length ? (lower ? Math.min(...vals) : Math.max(...vals)) : null, worst = vals.length ? (lower ? Math.max(...vals) : Math.min(...vals)) : null;
+    const good = pts.filter((p) => p.st === 'good').length;
+    const stat = (lbl, html) => `<div class="kt-stat"><span class="small muted">${esc(lbl)}</span><strong class="num">${html}</strong></div>`;
+    const summary = `<div class="kt-head"><div><span class="kt-code">${esc(k.code)}</span> <strong>${esc(sapName(k))}</strong><span class="small muted" style="display:block">${esc(bloc.name)} · ${esc(t('kpiTarget'))} ${esc(tgt(k))}${k.counts === false ? ` · ${esc(t('sapNotCounted'))}` : ''}</span></div>${last ? kpiBadge(last.st) : ''}</div>
+      <div class="kt-stats">${stat(t('ktLatest'), `${esc(fmtV(k, last?.v))}${last ? ` <span class="small muted">${esc(fmtDate(last.d))}</span>` : ''}`)}${stat(t('ktAvg'), esc(fmtV(k, avg === null ? null : Math.round(avg * 10 ** (k.decimals ?? 0)) / 10 ** (k.decimals ?? 0))))}
+        ${stat(t('ktBest'), esc(fmtV(k, best)))}${stat(t('ktWorst'), esc(fmtV(k, worst)))}${hasT ? stat(t('ktOnTarget'), `${good} / ${pts.length}`) : ''}</div>`;
+    if (!pts.length) { body.innerHTML = `${summary}<div class="card flat empty small">${icon('chart')}<p>${esc(t('ktNoData'))}</p></div>`; return; }
+    if (tableMode) {
+      body.innerHTML = `${summary}<div class="table-wrap"><table class="table"><thead><tr><th>${esc(t('day'))}</th><th class="r">${esc(t('kpiValue'))}</th><th>${esc(t('status'))}</th></tr></thead><tbody>
+        ${[...pts].reverse().map((p) => `<tr><td>${esc(fmtDate(p.d))}</td><td class="num r kst-c-${p.st}">${esc(fmtV(k, p.v))}</td><td>${kpiBadge(p.st)}</td></tr>`).join('')}</tbody></table></div>`;
+      return;
+    }
+    body.innerHTML = `${summary}<figure class="card kpi-chart wide"><figcaption><strong>${esc(k.code)} · ${esc(sapName(k))}</strong><span class="small muted">${esc(pts[0].d > from ? t('ktSince', { d: fmtDate(pts[0].d) }) : t('ktDaysN', { n }))}</span></figcaption><div class="chart-box tall"><canvas role="img" aria-label="${esc(`${k.code} ${sapName(k)}`)}"></canvas></div></figure>`;
+    const C = await chartLib();
+    if (my !== token || !body.isConnected) return;
+    // Start at the first upload when it is later than the period start (no long empty stretch).
+    const start = pts[0].d > from ? pts[0].d : from;
+    const days = []; for (let d = start; d <= day; d = addDays(d, 1)) days.push(d);
+    const at = Object.fromEntries(pts.map((p) => [p.d, p]));
+    const data = days.map((d) => at[d]?.v ?? null);
+    const pct = k.unit === '%';
+    const flat = (v) => days.map(() => v);
+    const watch = hasT ? Number(k.target) + (lower ? SAP_MARGIN : -SAP_MARGIN) : null;
+    chart = track(new C(body.querySelector('canvas'), { type: 'line', data: { labels: days.map((d) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: '2-digit', month: 'short' })), datasets: [
+      { label: k.code, data, borderColor: SERIES.blue, backgroundColor: SERIES.blue, borderWidth: 2, cubicInterpolationMode: 'monotone', spanGaps: true, pointRadius: n > 120 ? 3 : 4, pointHoverRadius: 6,
+        pointBorderColor: '#fff', pointBorderWidth: 2, pointBackgroundColor: data.map((v) => stColor[kpiStatus(k, v)]) },
+      ...(hasT ? [{ label: t('kpiTarget'), data: flat(Number(k.target)), borderColor: SERIES.target, borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 },
+        { label: t('ktWatchLine'), data: flat(watch), borderColor: '#D97706', borderDash: [2, 3], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 }] : []),
+    ] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'top', align: 'start', labels: { boxWidth: 12, boxHeight: 12, useBorderRadius: true, borderRadius: 3 } },
+        tooltip: { filter: (c) => c.parsed.y !== null, callbacks: { label: (c) => `${c.dataset.label}: ${fmtV(k, c.parsed.y)}${c.datasetIndex === 0 ? ` · ${t(`kst_${kpiStatus(k, c.parsed.y)}`)}` : ''}` } } },
+      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } },
+        y: pct ? { suggestedMin: 0, suggestedMax: 100, ticks: { callback: (v) => `${v} %` }, grid: { color: SERIES.grid } } : { beginAtZero: true, grace: '10%', grid: { color: SERIES.grid } } } } }));
+  };
+  sel.onchange = show; per.onchange = show;
+  tb.onclick = () => { tableMode = !tableMode; tb.setAttribute('aria-pressed', String(tableMode)); tb.innerHTML = `${icon(tableMode ? 'chart' : 'actions')}${esc(t(tableMode ? 'viewCharts' : 'viewTable'))}`; show(); };
+  const pick = (id) => { sel.value = String(id); show(); document.getElementById('sapKt')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
+  document.querySelectorAll('.kt-row').forEach((r) => {
+    r.onclick = () => pick(r.dataset.kt);
+    r.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(r.dataset.kt); } };
+  });
+  show();
+}
+
