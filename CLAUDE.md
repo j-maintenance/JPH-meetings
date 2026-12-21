@@ -265,3 +265,6 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
   `email_requests` row kind `guide` (SQL Editor; the insert trigger starts the job): `to_users` empty = every active user with an
   e-mail, once each (`email_log` related_id `guide:<user id>`); `to_users` set = only them, a test (`guide-req<id>:<user id>`, does not
   count as received). `processGuides` in run.mjs. Texts `mailGuide*` in i18n.js.
+- User guide in the app (2026-12-21): account menu › "User guide" (`guideDialog` in core.js) lists the three PDFs (app language first)
+  with Open (signed URL, 10 min, new tab opened inside the click) and Download (`saveBlob`). Storage policy `guides_read`: signed-in
+  users read bucket `guides` (schema.sql); the file names are found with `list()` (accepts the `_1` suffix). Texts `userGuide*`, `guide*`.

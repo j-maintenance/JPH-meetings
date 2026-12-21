@@ -1072,3 +1072,12 @@ html[data-look="soft"] .shell:not(.side-collapsed) .side-head .brand-name { font
 .kt-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: var(--s4); }
 .kt-stat { display: grid; gap: 2px; padding: var(--s3) var(--s4); background: var(--surface); }
 .kt-stat strong { font-family: var(--font-num); font-size: 20px; }
+
+/* ───────── User guide dialog ───────── */
+.guide-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.guide-list li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line, #E3E8F0); border-radius: 10px; background: #fff; }
+.guide-ic { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: #EEF3FB; color: #253C8D; flex: none; }
+.guide-ic svg { width: 20px; height: 20px; }
+.guide-name { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.guide-name strong[lang=ar] { font-family: 'Noto Sans Arabic', Tahoma, sans-serif; }
+.guide-name .small { white-space: nowrap; }

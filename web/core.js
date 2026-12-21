@@ -472,6 +472,7 @@ function userMenu(id) {
     ${langRow()}
     <div class="menu-label small muted">${esc(t('displaySize'))}</div>${sizeRow()}
     <a class="btn ghost" href="#/me">${icon('me')}${esc(t('myAccount'))}</a>
+    <button class="btn ghost" type="button" data-act="guide">${icon('file')}${esc(t('userGuide'))}</button>
     <button class="btn ghost" type="button" data-act="logout">${icon('logout')}${esc(t('signOut'))}</button>
   </div>`;
 }
@@ -552,6 +553,54 @@ export function bindShell() {
     $app.querySelectorAll('[data-size]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.size === b.dataset.size)));
   }));
   $app.querySelectorAll('[data-act=logout]').forEach((b) => (b.onclick = () => sb.auth.signOut()));
+  $app.querySelectorAll('[data-act=guide]').forEach((b) => (b.onclick = () => { closeMenus(); guideDialog(); }));
+}
+// ───────── User guide (PDFs in the private Storage bucket "guides", signed-in users only) ─────────
+const GUIDE_FILES = [['fr', 'guide-utilisateur-fr', 'Français'], ['en', 'user-guide-en', 'English'], ['ar', 'user-guide-ar', 'العربية']];
+let guideNames = null; // base name → stored file name (a dashboard re-upload may add "_1")
+async function guideFileName(base) {
+  if (!guideNames) {
+    const { data, error } = await sb.storage.from('guides').list('', { limit: 100 });
+    if (error) throw error;
+    guideNames = {};
+    for (const f of data || []) {
+      const m = /^(.*?)(_\d+)?\.pdf$/i.exec(f.name);
+      if (m && (!guideNames[m[1]] || f.name === `${m[1]}.pdf`)) guideNames[m[1]] = f.name;
+    }
+  }
+  return guideNames[base];
+}
+export function guideDialog() {
+  const mine = getLang() === 'en' ? 'en' : 'fr';
+  const order = [...GUIDE_FILES].sort((a, b) => (a[0] === mine ? -1 : b[0] === mine ? 1 : 0));
+  openDialog(`<div class="stack">${dialogHead(t('userGuide'), esc(t('userGuideHint')))}
+    <ul class="guide-list">${order.map(([code, base, label]) => `<li>
+      <span class="guide-ic" aria-hidden="true">${icon('file')}</span>
+      <span class="guide-name"><strong${code === 'ar' ? ' lang="ar"' : ''}>${esc(label)}</strong><span class="small muted">PDF · 17 ${esc(t('guidePages'))}</span></span>
+      <button class="btn" type="button" data-guide="${base}" data-mode="open">${esc(t('guideOpen'))}</button>
+      <button class="btn ghost icon-btn" type="button" data-guide="${base}" data-mode="save" aria-label="${esc(t('download'))} · ${esc(label)}" title="${esc(t('download'))}">${icon('download')}</button>
+    </li>`).join('')}</ul>
+    <div class="dialog-foot"><button class="btn" type="button" data-close>${esc(t('close'))}</button></div></div>`, (d) => {
+    d.querySelectorAll('[data-guide]').forEach((b) => (b.onclick = async () => {
+      // Open the tab now (inside the click) so the browser does not block it, then point it at the file.
+      const win = b.dataset.mode === 'open' ? window.open('', '_blank') : null;
+      b.disabled = true;
+      try {
+        const name = await guideFileName(b.dataset.guide);
+        if (!name) throw new Error(t('guideMissing'));
+        if (win) {
+          const { data, error } = await sb.storage.from('guides').createSignedUrl(name, 600);
+          if (error) throw error;
+          win.location.href = data.signedUrl;
+        } else {
+          const { data, error } = await sb.storage.from('guides').download(name);
+          if (error) throw error;
+          saveBlob(data, `JESA-AM-BU-Meetings-${name.replace(/_\d+(?=\.pdf$)/i, '')}`);
+        }
+      } catch (e) { win?.close(); toast(e.message || String(e), true); }
+      finally { b.disabled = false; }
+    }));
+  }, 'narrow');
 }
 export function render(active, content) {
   const y = window.scrollY, fresh = !state.keepScroll && !state.refreshing;

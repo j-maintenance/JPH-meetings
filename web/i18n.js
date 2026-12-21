@@ -10,7 +10,7 @@ const T = {
     notConfiguredHelp: 'Add the Supabase Project URL and publishable key to web/config.js (see docs/SETUP.md).',
     // navigation
     dashboard: 'Dashboard', meetings: 'Meetings', actions: 'Actions', myActions: 'My actions',
-    admin: 'Admin', more: 'More', menu: 'Menu', myAccount: 'My account', mainNav: 'Main navigation',
+    admin: 'Admin', more: 'More', menu: 'Menu', myAccount: 'My account', userGuide: 'User guide', userGuideHint: 'How to use the app, step by step. Open it or save it on your device.', guidePages: 'pages', guideOpen: 'Open', guideMissing: 'The guide is not available yet. Please tell your administrator.', mainNav: 'Main navigation',
     // dashboard
     hello: 'Hello {n}', openActions: 'Open actions', overdue: 'Overdue', dueThisWeek: 'Due in the next 7 days',
     closedThisMonth: 'Closed this month', sapQueue: 'SAP queue', myOpen: 'My open actions', myActions: 'My actions', mineLbl: 'Related to me', mine_1: 'Related to me', mine_own: 'I own', mine_created: 'I created', mine_meetings: 'From my meetings', mineTab_1: 'All', mineTab_own: 'I own', mineTab_created: 'I created', mineTab_meetings: 'My meetings', noOpenKind: 'Nothing open here.',
@@ -57,7 +57,7 @@ const T = {
     notConfigured: "L'application n'est pas encore reliée à sa base de données.",
     notConfiguredHelp: "Ajoutez l'URL du projet Supabase et la clé publique dans web/config.js (voir docs/SETUP.md).",
     dashboard: 'Tableau de bord', meetings: 'Réunions', actions: 'Actions', myActions: 'Mes actions',
-    admin: 'Admin', more: 'Plus', menu: 'Menu', myAccount: 'Mon compte', mainNav: 'Navigation principale',
+    admin: 'Admin', more: 'Plus', menu: 'Menu', myAccount: 'Mon compte', userGuide: 'Guide utilisateur', userGuideHint: 'Comment utiliser l’application, étape par étape. Ouvrez-le ou enregistrez-le sur votre appareil.', guidePages: 'pages', guideOpen: 'Ouvrir', guideMissing: 'Le guide n’est pas encore disponible. Prévenez votre administrateur.', mainNav: 'Navigation principale',
     hello: 'Bonjour {n}', openActions: 'Actions ouvertes', overdue: 'En retard', dueThisWeek: 'Échéance sous 7 jours',
     closedThisMonth: 'Clôturées ce mois-ci', sapQueue: 'File SAP', myOpen: 'Mes actions ouvertes', myActions: 'Mes actions', mineLbl: 'Me concernant', mine_1: 'Me concernent', mine_own: 'Dont je suis responsable', mine_created: 'Créées par moi', mine_meetings: 'Issues de mes réunions', mineTab_1: 'Toutes', mineTab_own: 'Responsable', mineTab_created: 'Créées', mineTab_meetings: 'Mes réunions', noOpenKind: 'Rien d’ouvert ici.',
     allProjects: 'Tous mes projets', project: 'Projet', projects: 'Projets',

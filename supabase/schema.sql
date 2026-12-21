@@ -1979,3 +1979,7 @@ revoke all on public.app_files from anon, authenticated;
 -- Inserted by an administrator in the SQL Editor; the e-mail job sends them.
 alter table public.email_requests drop constraint if exists email_requests_kind_check;
 alter table public.email_requests add constraint email_requests_kind_check check (kind in ('minutes','welcome','temp_password','reset','sap_import','action_reminder','guide'));
+-- User guide PDFs (private Storage bucket "guides", uploaded in the dashboard): signed-in users may read them
+-- (User guide in the account menu). Nobody but the service role writes there.
+drop policy if exists guides_read on storage.objects;
+create policy guides_read on storage.objects for select to authenticated using (bucket_id = 'guides');
