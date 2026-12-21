@@ -36,7 +36,7 @@ Repository → **Settings → Pages → Source: GitHub Actions** (done).
 | Variable | Value |
 |---|---|
 | `EMAIL_FROM` | the verified sender address (the same "cleaning" address as Housekeeping) |
-| `APP_URL` | `https://mahmoudgawad83.github.io/JPH-meetings/` (link in the e-mails) |
+| `APP_URL` | `https://meetings.j-maintenance.com/` (link in the e-mails) |
 
 **Instant minutes + hourly timer** (recommended — GitHub's own hourly schedule can be late):
 1. GitHub → your picture → **Settings → Developer settings → Personal access tokens → Fine-grained tokens →
@@ -59,7 +59,7 @@ Everything sent is listed in **Admin › E-mails**.
 
 ## 4. Connect the app (Claude does this)
 `web/config.js` gets the Project URL and publishable key; pushing to `main` publishes the app at
-`https://mahmoudgawad83.github.io/JPH-meetings/`.
+`https://meetings.j-maintenance.com/`.
 
 ## 5. First use
 1. Open the app link, sign in with the admin login.

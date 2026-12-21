@@ -621,7 +621,7 @@ grant execute on function public.admin_set_contact(uuid,text,text) to authentica
 -- ───────────────────────── Build 5: e-mails ─────────────────────────
 alter table public.meetings add column if not exists minutes_sent_at timestamptz;
 alter table public.settings add column if not exists weekly_language text not null default 'fr';
-alter table public.settings add column if not exists app_url text not null default 'https://mahmoudgawad83.github.io/JPH-meetings/';
+alter table public.settings add column if not exists app_url text not null default 'https://meetings.j-maintenance.com/';
 do $$ begin
   alter table public.settings add constraint settings_weekly_language_chk check (weekly_language in ('en','fr'));
 exception when duplicate_object then null; end $$;

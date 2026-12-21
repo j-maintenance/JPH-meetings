@@ -21,7 +21,7 @@ begin
   select decrypted_secret into tok from vault.decrypted_secrets where name = 'github_meetings_token' limit 1;
   if tok is null then return; end if;
   perform net.http_post(
-    url := 'https://api.github.com/repos/mahmoudgawad83/JPH-meetings/actions/workflows/emails.yml/dispatches',
+    url := 'https://api.github.com/repos/j-maintenance/JPH-meetings/actions/workflows/emails.yml/dispatches',
     headers := jsonb_build_object('Authorization', 'Bearer ' || tok, 'Accept', 'application/vnd.github+json',
       'X-GitHub-Api-Version', '2022-11-28', 'User-Agent', 'jph-meetings-db'),
     body := jsonb_build_object('ref', 'main', 'inputs',
