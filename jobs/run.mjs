@@ -6,6 +6,7 @@
 //
 // Usage: node run.mjs                                  normal run
 //        node run.mjs --force reminder|weekly         send now, whatever the time
+//        node run.mjs --force guide                   send the user guide once to every active user (never twice)
 //        node run.mjs --request 12                    only this minutes request
 //        node run.mjs --dry-run                       write the e-mails to jobs/out/, send and record nothing
 import { createClient } from '@supabase/supabase-js';
@@ -139,6 +140,27 @@ async function processMinutes() {
   }
 }
 
+// ───────── User guide PDFs ─────────
+// Kept in the database table app_files (service role only), not in the repository: the repository is public and
+// the screenshots in the guide show real names and actions. jobs/assets/<file> is used instead when it exists (tests).
+// The guide in the person's app language (French or English) plus the Arabic one.
+const GUIDES = { fr: 'guide-utilisateur-fr.pdf', en: 'user-guide-en.pdf', ar: 'user-guide-ar.pdf' };
+const guideCache = {};
+async function guideFile(code) {
+  if (!guideCache[code]) {
+    const local = path.join(HERE, 'assets', GUIDES[code]);
+    let content = await fs.readFile(local).catch(() => null);
+    if (!content) {
+      const row = must(await sb.from('app_files').select('content').eq('name', GUIDES[code]).maybeSingle());
+      if (!row) throw new Error(`User guide ${GUIDES[code]} is missing from app_files`);
+      content = Buffer.from(row.content, 'base64');
+    }
+    guideCache[code] = { filename: `JESA-AM-BU-Meetings-guide-${code.toUpperCase()}.pdf`, content };
+  }
+  return guideCache[code];
+}
+const guidesFor = async (lang) => Promise.all([lang === 'en' ? 'en' : 'fr', 'ar'].map(guideFile));
+
 // ───────── 1b. Account e-mails: welcome / new temporary password / reset link ─────────
 // The secret (temporary password or reset token) is read once here and deleted after sending.
 async function accountEmail(req) {
@@ -173,10 +195,12 @@ async function accountEmail(req) {
       req.kind === 'welcome' && u.role === 'admin' ? p(esc(tl('mailYouAreAdmin'))) : '',
       req.kind === 'welcome' && roles.length ? h2(tl('mailYourProjects')) + list(roles.map((r) => `<b>${esc(r.projects.code)}</b> · ${esc(r.projects.is_global ? tl('jphAllProjects') : r.projects.name)} — ${esc(roleName[r.role] || r.role)}`)) : '',
       button(`${APP}`, tl('mailOpenApp')),
-      req.kind === 'welcome' ? p(esc(tl('mailInstallHint')), true) : ''].join('');
+      req.kind === 'welcome' ? p(esc(tl('mailInstallHint')), true) : '',
+      req.kind === 'welcome' ? p(esc(tl('mailGuideAttached')), true) : ''].join('');
   }
   const html = wrap({ title, preheader: subject, body, lang, appName: tl('appName'), footerNote: tl('mailFooterAuto') });
-  const res = await deliver({ kind: req.kind, related: `${req.kind}:${req.id}`, to: [{ email: u.email, name: u.full_name }], subject, html });
+  const attachments = req.kind === 'welcome' ? await guidesFor(lang) : [];
+  const res = await deliver({ kind: req.kind, related: `${req.kind}:${req.id}`, to: [{ email: u.email, name: u.full_name }], subject, html, attachments });
   if (res.sent) await done('sent', null, res.to);
   else if (emailEnabled) await done('skipped', 'No e-mail address');
 }
@@ -403,6 +427,32 @@ async function weekly() {
   await deliver({ kind: 'weekly', related, to, subject, html: wrap({ title: t('mailWeeklyTitle', {}, lang), preheader: subject, body, lang, appName: t('appName', {}, lang), footerNote: t('mailFooterAuto', {}, lang) }) });
 }
 
+// ───────── 6. One-time user guide e-mail (only with --force guide) ─────────
+// Every active user with an e-mail address gets the guide once, in their language (+ Arabic). email_log related_id
+// `guide:<user id>` makes a second run skip whoever already has it, so the run can be repeated safely.
+async function guideMailing() {
+  const users = Object.values(people).filter((u) => u.active && EMAIL_RE.test(u.email || ''));
+  let sent = 0, skipped = 0;
+  for (const u of users) {
+    const related = `guide:${u.id}`;
+    if (!DRY && await alreadySent('guide', related)) { skipped++; continue; }
+    const lang = u.language || 'fr';
+    const tl = (k, v = {}) => t(k, v, lang);
+    const first = (u.full_name || u.username).split(' ')[0];
+    const body = [p(esc(tl('mailHello', { n: first }))), p(esc(tl('mailGuideIntro'))), p(esc(tl('mailGuideAttached'))),
+      table([], [[`<b>${esc(tl('username'))}</b>`, `<span style="font-family:Consolas,monospace;font-size:15px">${esc(u.username)}</span>`]], ['40%']),
+      button(`${APP}`, tl('mailOpenApp')), p(esc(tl('mailGuideForgot')), true)].join('');
+    const subject = tl('mailGuideSubject');
+    try {
+      const res = await deliver({ kind: 'guide', related, to: [{ email: u.email, name: u.full_name }], subject, attachments: await guidesFor(lang),
+        html: wrap({ title: tl('mailGuideTitle'), preheader: subject, body, lang, appName: tl('appName'), footerNote: tl('mailFooterAuto') }) });
+      if (res.sent) sent++;
+    } catch (e) { log(`guide → ${u.email} failed: ${e.message}`); }
+  }
+  log(`guide: ${sent} sent, ${skipped} already had it, ${users.length} active users with an e-mail address`);
+}
+
+if (args.force === 'guide') { await guideMailing(); log('done'); process.exit(0); }
 await processMinutes();
 await processAccounts();
 await processActionReminders();

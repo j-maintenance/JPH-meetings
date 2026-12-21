@@ -10,9 +10,9 @@ on:
         description: 'Internal: e-mail request number (empty = normal run)'
         required: false
       force:
-        description: 'Send now whatever the time'
+        description: 'Send now whatever the time (guide = the user guide to every active user, once each)'
         type: choice
-        options: [normal, reminder, weekly]
+        options: [normal, reminder, weekly, guide]
         default: normal
       dry_run:
         description: 'Test only: build the e-mails without sending (download them from the run page)'

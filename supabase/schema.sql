@@ -1964,3 +1964,14 @@ grant execute on function public.submit_idea(text, text, text, text, text, text)
 
 -- Make the API (PostgREST) see new tables and columns right away.
 notify pgrst, 'reload schema';
+
+-- ───────── Files used by the e-mail job (user guide PDFs) ─────────
+-- Service role only: RLS on and no policy, so the app (anon / authenticated) can neither read nor write them.
+create table if not exists public.app_files (
+  name text primary key,
+  mime text not null default 'application/pdf',
+  content text not null,               -- base64
+  updated_at timestamptz not null default now()
+);
+alter table public.app_files enable row level security;
+revoke all on public.app_files from anon, authenticated;

@@ -257,3 +257,9 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
   stay (minutes to review, my meetings left planned). The trend charts at the bottom stay team-wide.
 - Actions page filter "Related to me" (`f.mine`, `MINE_KINDS` = '1' any / 'own' / 'created' / 'meetings'; `relatedToMe` + `loadMyMeetingIds()`
   in core.js: meetings with `chair_id` = me or `owner_ids` containing me, cached 60 s). The page still shows everything by default.
+- User guide PDFs (2026-12-21): `guide-utilisateur-fr.pdf`, `user-guide-en.pdf`, `user-guide-ar.pdf` (rendered from the three Slides
+  decks) are stored in table `app_files` (name, mime, base64 `content`; RLS on, no policies = service role only), NOT in the repo:
+  the repo is public and the screenshots show real data. `jobs/assets/<name>` is read first when present (local tests only). The welcome e-mail attaches the guide in the
+  person's language (FR / EN) + the Arabic one (`guidesFor` in run.mjs, line `mailGuideAttached`). One-time mailing to every active
+  user with an e-mail: `node run.mjs --force guide` (workflow "E-mails", force = guide); `email_log` kind `guide`, related_id
+  `guide:<user id>`, so re-running never sends twice. Texts `mailGuide*` in i18n.js.
