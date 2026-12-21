@@ -63,6 +63,7 @@ const ICONS = {
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   chart: '<rect class="tone" x="3" y="3" width="18" height="18" rx="4"/><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 16v-3.5M12 16V8M16 16v-5.5"/>',
   tag: '<path class="tone" d="M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z"/><path d="M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
   mail: '<rect class="tone" x="3" y="5" width="18" height="14" rx="3"/><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 5.5 8-5.5"/>',
 };
 export const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -118,8 +119,13 @@ export const prioLabel = (p) => t(`pr_${p}`);
 export const prioLetter = (p) => t(`prl_${p}`);
 export function statusBadge(a) {
   const late = a.overdue ?? (['open', 'in_progress', 'waiting'].includes(a.status) && a.due_date && a.due_date < today());
-  return `<span class="badge st-${a.status}">${icon(ST_ICON[a.status])}${esc(statusLabel(a.status))}</span>${late ? ` <span class="badge late">${icon('late')}${esc(t('lateBy', { n: daysLate(a.due_date) }))}</span>` : ''}`;
+  return `<span class="badge st-${a.status}">${icon(ST_ICON[a.status])}${esc(statusLabel(a.status))}</span>${late ? ` ${lateBadge(a.due_date)}` : ''}`;
 }
+// Overdue by age: 1 = up to 7 days (bright), 2 = 8–30 days, 3 = over 30 days ("to review": quieter, so recent delays stand out).
+export const LATE_OLD_DAYS = 30;
+export const lateLevel = (due) => { const n = daysLate(due); return n > LATE_OLD_DAYS ? 3 : n > 7 ? 2 : 1; };
+export const lateText = (due) => t(lateLevel(due) === 3 ? 'lateOld' : 'lateBy', { n: daysLate(due) });
+export const lateBadge = (due) => `<span class="badge late late-${lateLevel(due)}"${lateLevel(due) === 3 ? ` title="${esc(t('lateOldHint'))}"` : ''}>${icon('late')}${esc(lateText(due))}</span>`;
 export const prioBadge = (p) => `<span class="badge pr-${p}" title="${esc(prioLabel(p))}"><b aria-hidden="true">${esc(prioLetter(p))}</b>${esc(prioLabel(p))}</span>`;
 export const typeBadge = () => ''; // SAP hand-off removed (kept so older imports still work)
 

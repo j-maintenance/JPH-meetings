@@ -3,7 +3,7 @@ import { t, getLang, setLang, LANGS, LANG_NAMES, locale } from './i18n.js';
 import {
   configured, sb, $app, state, setRouter, icon, esc, initials, isoDate, today, addDays, EMAIL_RE,
   fmtDate, fmtDateTime, toast, errText, fail, busy, q, validate, isAdmin, activeProjects, projectById, managedProjects,
-  render, langRow, bindLang, openDialog, dialogHead, clearMemberCache, canManage, isMeetingOwner, canSeeKpis, kpiProjectIds, projectLabel, statusBadge, prioBadge, typeBadge, globalProject, blocsOf, confirmDialog,
+  render, langRow, bindLang, openDialog, dialogHead, clearMemberCache, canManage, isMeetingOwner, canSeeKpis, kpiProjectIds, projectLabel, statusBadge, prioBadge, typeBadge, globalProject, blocsOf, confirmDialog, LATE_OLD_DAYS,
 } from './core.js';
 import { dashboardSap, sapSetupDialog } from './sap.js';
 import { importUsersDialog, exportUsers, welcomeDialog } from './users-import.js';
@@ -229,7 +229,8 @@ async function renderDashboard() {
     ['wait', 'pause', t('waitingTile'), `#/actions?status=waiting${pq}`],
   ];
   render('dashboard', head + `
-    <section class="kpis" aria-label="${esc(t('keyFigures'))}">${tiles.map(([k, ic, lbl, href]) => `<a class="kpi${k === 'late' ? ' late' : ''}" href="${href}"><div class="kpi-top">${icon(ic)}<span>${esc(lbl)}</span></div><div class="kpi-val" id="kpi-${k}">…</div></a>`).join('')}</section>
+    <section class="kpis" aria-label="${esc(t('keyFigures'))}">${tiles.map(([k, ic, lbl, href]) => `<a class="kpi${k === 'late' ? ' late' : ''}" href="${href}"><div class="kpi-top">${icon(ic)}<span>${esc(lbl)}</span></div><div class="kpi-val" id="kpi-${k}">…</div>${k === 'late' ? '<div class="kpi-sub" id="kpi-late-sub"></div>' : ''}</a>`).join('')}</section>
+    <section id="dashAttn" class="attn" aria-labelledby="attnH" hidden></section>
     <div class="dash-row">
       <section><div class="sec-head"><h2 class="section-title">${esc(t('myOpen'))}</h2><a class="small" href="#/actions?owner=me&status=open,in_progress,waiting">${esc(t('seeAll'))}</a></div><div id="myActions" class="panel-list">${skeleton(3)}</div></section>
       <section><div class="sec-head"><h2 class="section-title">${esc(t('upcomingMeetings'))}</h2><a class="small" href="#/meetings">${esc(t('seeAll'))}</a></div><div id="nextMeetings" class="panel-list">${skeleton(3)}</div></section>
@@ -260,6 +261,7 @@ async function renderDashboard() {
     if (el) { if (error) el.textContent = '—'; else countTo(el, count ?? 0); }
     if (error) console.warn(error);
   }));
+  const attn = dashboardAttention(sel, base).catch((e) => console.warn(e));
   // My actions: what I own in the ticked projects (everything when nothing is ticked).
   let mine = sb.from('actions_view').select('*').eq('owner_id', p.id).in('status', openSt).order('due_date', { ascending: true, nullsFirst: false }).limit(6);
   if (sel) mine = mine.in('project_id', sel);
@@ -276,7 +278,7 @@ async function renderDashboard() {
       ${m.status === 'in_progress' ? `<span class="badge live">${esc(t('mtg_in_progress'))}</span>` : ''}</a>`).join('')
     : `<div class="card flat empty small">${icon('calendar')}<p>${esc(t('noUpcoming'))}</p></div>`;
   live(['actions', 'meetings', 'kpi_values', 'project_kpis', 'sap_values', 'sap_kpis'], renderDashboard);
-  await kpis;
+  await kpis; await attn;
   if (!canSeeKpis()) { document.getElementById('dashCharts')?.remove(); return; }
   const kp = kpiProjectIds(), own = (sel || []).filter((id) => !(G && id === G.id));
   const kpiScope = own.length ? own.filter((id) => kp.includes(id)) : kp; // ticked projects (JPH common alone = every project I may see)
@@ -285,6 +287,46 @@ async function renderDashboard() {
   // Action charts: the ticked levels only (nothing ticked: every project plus the JPH level, its own bar last).
   const chartIds = sel ? [...sel.filter((id) => !(G && id === G.id)), ...sel.filter((id) => G && id === G.id)] : [...projects.map((x) => x.id), ...(G ? [G.id] : [])];
   await dashboardCharts(document.getElementById('dashCharts'), chartIds).catch((e) => console.warn(e));
+}
+
+// "Needs attention": minutes waiting for my review, my meetings left planned after their date,
+// high / critical overdue actions and actions overdue for more than 30 days. Hidden when there is nothing.
+async function dashboardAttention(sel, base) {
+  const box = document.getElementById('dashAttn');
+  if (!box) return;
+  const oldTo = addDays(today(), -(LATE_OLD_DAYS + 1)), pq = sel ? `&project=${sel.join(',')}` : '';
+  const review = state.settings?.email_minutes !== false && state.settings?.minutes_review !== false;
+  let closed = sb.from('meetings').select('*').eq('status', 'closed').gte('closed_at', new Date(Date.now() - 60 * 864e5).toISOString()).order('closed_at', { ascending: false }).limit(50);
+  let stale = sb.from('meetings').select('*').eq('status', 'planned').lt('starts_at', new Date(Date.now() - 12 * 3600e3).toISOString()).order('starts_at', { ascending: false }).limit(50);
+  if (sel) { closed = closed.in('project_id', sel); stale = stale.in('project_id', sel); }
+  const [closedRows, staleRows, high, old] = await Promise.all([
+    review ? q(closed) : [], q(stale),
+    base().eq('overdue', true).in('priority', ['high', 'critical']),
+    base().eq('overdue', true).lte('due_date', oldTo),
+  ]);
+  const sub = document.getElementById('kpi-late-sub');
+  if (sub) sub.textContent = old.count ? t('lateOldSub', { n: old.count }) : '';
+  // Minutes to review = closed meetings I own with no minutes e-mail request yet (same rule as the meeting page).
+  let toReview = closedRows.filter((m) => isMeetingOwner(m));
+  if (toReview.length) {
+    const sent = new Set((await q(sb.from('email_requests').select('meeting_id').in('meeting_id', toReview.map((m) => m.id)))).map((r) => r.meeting_id));
+    toReview = toReview.filter((m) => !sent.has(m.id));
+  }
+  const staleMine = staleRows.filter((m) => isMeetingOwner(m));
+  const row = (tone, ic, href, title, hint) => `<a class="attn-item ${tone}" href="${href}">${icon(ic)}<span class="grow"><strong>${esc(title)}</strong><span class="small muted">${esc(hint)}</span></span>${icon('chevron')}</a>`;
+  const meetingRows = (list, tone, ic, title, hintKey, dateOf) => {
+    const shown = list.slice(0, 3).map((m) => row(tone, ic, `#/meeting/${m.id}`, `${title} · ${m.title}`, `${projectById(m.project_id)?.code || ''} · ${t(hintKey, { d: fmtDate(dateOf(m)) })}`));
+    if (list.length > 3) shown.push(`<a class="attn-more small" href="#/meetings">${esc(t('attnMore', { n: list.length - 3 }))}</a>`);
+    return shown;
+  };
+  const items = [
+    ...meetingRows(toReview, 'warn', 'mail', t('attnMinutes'), 'attnMinutesHint', (m) => m.closed_at),
+    ...(high.count ? [row('late', 'late', `#/actions?overdue=1&priority=high,critical${pq}`, t('attnHigh', { n: high.count }), t('attnHighHint'))] : []),
+    ...meetingRows(staleMine, 'info', 'calendar', t('attnStale'), 'attnStaleHint', (m) => m.starts_at),
+    ...(old.count ? [row('old', 'late', `#/actions?overdue=1&due_to=${oldTo}${pq}`, t('attnOld', { n: old.count }), t('attnOldHint'))] : []),
+  ];
+  box.hidden = !items.length;
+  box.innerHTML = items.length ? `<h2 class="section-title" id="attnH">${esc(t('attnTitle'))} <span class="muted">(${toReview.length + staleMine.length + (high.count ? 1 : 0) + (old.count ? 1 : 0)})</span></h2><div class="attn-list">${items.join('')}</div>` : '';
 }
 
 // ───────── My account ─────────

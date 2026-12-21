@@ -1027,3 +1027,30 @@ html[data-look="soft"] .shell:not(.side-collapsed) .side-head .brand-name { font
 .imp-projs { display: flex; gap: 6px; flex-wrap: wrap; }
 .imp-row select.input { min-height: 34px; width: auto; }
 @media (max-width: 560px) { .ptable { --pt-col: 62px; } .pt-name small { display: none; } }
+
+/* ─── Overdue by age (2026-12-21): 1 = ≤ 7 d bright, 2 = 8–30 d, 3 = > 30 d "to review" (quiet) ─── */
+.badge.late-1 { background: var(--accent); color: #fff; }
+.badge.late-1 .icon .tone { fill: #fff; fill-opacity: .28; }
+.badge.late-3 { background: var(--surface); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.badge.late-3 .icon { color: var(--accent); }
+.kb-due.late-1 { color: var(--accent); }
+.kb-due.late-3 { color: var(--text-2); font-weight: 600; }
+.kb-card.is-late.is-old { border-inline-start-color: var(--border-strong); }
+.page-enter .badge.late-2, .page-enter .badge.late-3 { animation: none; }
+.kpi .kpi-sub { font-size: 14px; font-weight: 500; color: var(--text-2); min-height: 1.5em; }
+
+/* ─── Dashboard "Needs attention" ─── */
+.attn { margin-top: var(--s5); }
+.attn .section-title { margin-top: 0; }
+.attn-list { display: grid; gap: var(--s2); }
+@media (min-width: 1100px) { .attn-list { grid-template-columns: 1fr 1fr; } }
+.attn-item { display: flex; align-items: center; gap: var(--s3); min-height: var(--tap); padding: var(--s3) var(--s4); background: var(--surface); border: 1px solid var(--border); border-inline-start: 4px solid var(--border-strong); border-radius: 10px; color: inherit; text-decoration: none; transition: background var(--ease), border-color var(--ease); }
+.attn-item:hover { background: #FBFCFE; border-color: var(--border-strong); }
+.attn-item .grow { display: grid; gap: 2px; }
+.attn-item > .icon:first-child { width: 22px; height: 22px; }
+.attn-item > .icon:last-child { width: 18px; height: 18px; color: var(--text-2); }
+.attn-item.warn { border-inline-start-color: #F59E0B; } .attn-item.warn > .icon:first-child { color: #B45309; }
+.attn-item.late { border-inline-start-color: var(--accent); } .attn-item.late > .icon:first-child { color: var(--accent); }
+.attn-item.info { border-inline-start-color: var(--primary); } .attn-item.info > .icon:first-child { color: var(--primary); }
+.attn-item.old > .icon:first-child { color: var(--text-2); }
+.attn-more { align-self: center; padding: 0 var(--s4); }

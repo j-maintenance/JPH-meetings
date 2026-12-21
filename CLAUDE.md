@@ -239,3 +239,10 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
   `public`, grants it to `authenticated` + `service_role` (trigger functions: nobody calls them directly; `sap_kpis_seed`,
   `username_email`: service role only; `dispatch_email_job`: database only), and re-opens only `request_password_reset`,
   `reset_password`, `submit_idea` to anon. A new function the anon key must call needs its own grant there.
+- Overdue by age (2026-12-21): `lateLevel` / `lateText` / `lateBadge` in core.js (`LATE_OLD_DAYS` = 30). Level 1 (≤ 7 days) solid
+  orange badge, 2 (8–30 d) the usual light orange, 3 (> 30 d) quiet outlined "Overdue · n d · review" with a hint (no page pulse;
+  board card edge grey `.is-old`). Used by `statusBadge` and board cards. Dashboard Overdue tile shows "n over 30 days" (`#kpi-late-sub`).
+- Dashboard "Needs attention" (2026-12-21): `dashboardAttention` in app.js, section `#dashAttn` under the figures, hidden when empty.
+  Rows: minutes to review (closed in the last 60 days, I am an owner, review on, no `email_requests` row — same rule as the meeting
+  page), my meetings still `planned` 12 h after their start, high / critical overdue actions, actions overdue > 30 days (link
+  `overdue=1&due_to=…`). Max 3 meeting rows per kind, then "+n more". Follows the dashboard project ticks. Texts `attn*` in i18n.js.

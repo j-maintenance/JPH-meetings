@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import {
   sb, state, icon, esc, today, pickerSearch, personChecks, bindPickers, toast, busy, q, validate, render, openDialog, dialogHead, confirmDialog,
   canManage, isAdmin, activeProjects, managedProjects, projectById, personName, projectMembers,
-  fmtDate, fmtDateTime, statusBadge, prioBadge, typeBadge, statusLabel, prioLabel, STATUSES, PRIORITIES, addDays, daysLate, errText,
+  fmtDate, fmtDateTime, statusBadge, prioBadge, typeBadge, statusLabel, prioLabel, STATUSES, PRIORITIES, addDays, daysLate, lateLevel, lateText, errText,
   levelHtml, globalProject, isGlobal, blocsOf, blocChecks, readBlocs, blocName, seriesFor, seriesName, seriesLabel,
   categoryName, activeCategories, categoryTag,
 } from './core.js';
@@ -498,12 +498,12 @@ function columnsFor(rows, view) {
 function boardCard(a, showProject) {
   const mine = canManage(a.project_id) || a.owner_id === state.profile.id;
   const late = a.overdue;
-  return `<article class="kb-card${late ? ' is-late' : ''}" data-action="${a.id}" ${mine && a.status !== 'cancelled' ? 'draggable="true"' : ''} tabindex="0" aria-label="${esc(`${a.ref} ${a.description}`)}">
+  return `<article class="kb-card${late ? ` is-late${lateLevel(a.due_date) === 3 ? ' is-old' : ''}` : ''}" data-action="${a.id}" ${mine && a.status !== 'cancelled' ? 'draggable="true"' : ''} tabindex="0" aria-label="${esc(`${a.ref} ${a.description}`)}">
     <div class="kb-top"><span class="ref">${esc(a.ref)}</span>${prioBadge(a.priority)}</div>
     <p class="kb-desc">${esc(a.description)}</p>
     ${a.equipment || a.series_name || a.category_name ? `<p class="kb-eq small muted">${[categoryTag(a), a.series_name ? `${icon('series')}${esc(a.series_name)}` : '', esc(a.equipment || '')].filter(Boolean).join(' · ')}</p>` : ''}
     <div class="kb-foot small"><span class="kb-owner">${esc(a.owner_name || t('unassigned'))}</span>
-      <span class="kb-due${late ? ' late' : ''}">${late ? `${icon('late')}${esc(t('lateBy', { n: daysLate(a.due_date) }))}` : a.due_date ? `${icon('soon')}${esc(fmtDate(a.due_date))}` : ''}</span></div>
+      <span class="kb-due${late ? ` late late-${lateLevel(a.due_date)}` : ''}">${late ? `${icon('late')}${esc(lateText(a.due_date))}` : a.due_date ? `${icon('soon')}${esc(fmtDate(a.due_date))}` : ''}</span></div>
     <span class="kb-proj small muted">${levelHtml(a, { showProject })}</span>
   </article>`;
 }
