@@ -260,6 +260,7 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
 - User guide PDFs (2026-12-21): `guide-utilisateur-fr.pdf`, `user-guide-en.pdf`, `user-guide-ar.pdf` (rendered from the three Slides
   decks) are stored in table `app_files` (name, mime, base64 `content`; RLS on, no policies = service role only), NOT in the repo:
   the repo is public and the screenshots show real data. `jobs/assets/<name>` is read first when present (local tests only). The welcome e-mail attaches the guide in the
-  person's language (FR / EN) + the Arabic one (`guidesFor` in run.mjs, line `mailGuideAttached`). One-time mailing to every active
-  user with an e-mail: `node run.mjs --force guide` (workflow "E-mails", force = guide); `email_log` kind `guide`, related_id
-  `guide:<user id>`, so re-running never sends twice. Texts `mailGuide*` in i18n.js.
+  person's language (FR / EN) + the Arabic one (`guidesFor` in run.mjs, line `mailGuideAttached`). Guide mailing: insert an
+  `email_requests` row kind `guide` (SQL Editor; the insert trigger starts the job): `to_users` empty = every active user with an
+  e-mail, once each (`email_log` related_id `guide:<user id>`); `to_users` set = only them, a test (`guide-req<id>:<user id>`, does not
+  count as received). `processGuides` in run.mjs. Texts `mailGuide*` in i18n.js.

@@ -6,7 +6,6 @@
 //
 // Usage: node run.mjs                                  normal run
 //        node run.mjs --force reminder|weekly         send now, whatever the time
-//        node run.mjs --force guide                   send the user guide once to every active user (never twice)
 //        node run.mjs --request 12                    only this minutes request
 //        node run.mjs --dry-run                       write the e-mails to jobs/out/, send and record nothing
 import { createClient } from '@supabase/supabase-js';
@@ -176,6 +175,8 @@ async function accountEmail(req) {
   const lang = u.language || 'fr';
   const tl = (k, v = {}) => t(k, v, lang);
   const first = (u.full_name || u.username).split(' ')[0];
+  // A missing guide never blocks the login e-mail: it then goes out without the attachments (and without the line about them).
+  const attachments = req.kind === 'welcome' ? await guidesFor(lang).catch((e) => { log(`welcome without guide: ${e.message}`); return []; }) : [];
   let subject, title, body;
   if (req.kind === 'reset') {
     const link = `${APP}#/reset?token=${encodeURIComponent(secretRow.secret)}`;
@@ -196,10 +197,9 @@ async function accountEmail(req) {
       req.kind === 'welcome' && roles.length ? h2(tl('mailYourProjects')) + list(roles.map((r) => `<b>${esc(r.projects.code)}</b> · ${esc(r.projects.is_global ? tl('jphAllProjects') : r.projects.name)} — ${esc(roleName[r.role] || r.role)}`)) : '',
       button(`${APP}`, tl('mailOpenApp')),
       req.kind === 'welcome' ? p(esc(tl('mailInstallHint')), true) : '',
-      req.kind === 'welcome' ? p(esc(tl('mailGuideAttached')), true) : ''].join('');
+      req.kind === 'welcome' && attachments.length ? p(esc(tl('mailGuideAttached')), true) : ''].join('');
   }
   const html = wrap({ title, preheader: subject, body, lang, appName: tl('appName'), footerNote: tl('mailFooterAuto') });
-  const attachments = req.kind === 'welcome' ? await guidesFor(lang) : [];
   const res = await deliver({ kind: req.kind, related: `${req.kind}:${req.id}`, to: [{ email: u.email, name: u.full_name }], subject, html, attachments });
   if (res.sent) await done('sent', null, res.to);
   else if (emailEnabled) await done('skipped', 'No e-mail address');
@@ -427,14 +427,17 @@ async function weekly() {
   await deliver({ kind: 'weekly', related, to, subject, html: wrap({ title: t('mailWeeklyTitle', {}, lang), preheader: subject, body, lang, appName: t('appName', {}, lang), footerNote: t('mailFooterAuto', {}, lang) }) });
 }
 
-// ───────── 6. One-time user guide e-mail (only with --force guide) ─────────
-// Every active user with an e-mail address gets the guide once, in their language (+ Arabic). email_log related_id
-// `guide:<user id>` makes a second run skip whoever already has it, so the run can be repeated safely.
-async function guideMailing() {
-  const users = Object.values(people).filter((u) => u.active && EMAIL_RE.test(u.email || ''));
-  let sent = 0, skipped = 0;
+// ───────── 1b-3. User guide e-mail (email_requests kind 'guide') ─────────
+// to_users empty = every active user with an e-mail address, once each (email_log related_id `guide:<user id>`, so a second
+// request never sends twice). to_users set = only those people (a test): logged as `guide-req<request>:<user id>`, so they
+// still get it with the everyone request.
+async function guideRequest(req) {
+  const everyone = !(req.to_users || []).length;
+  const users = (everyone ? Object.values(people) : req.to_users.map((id) => people[id]))
+    .filter((u) => u && u.active && EMAIL_RE.test(u.email || ''));
+  const sentTo = []; let skipped = 0, failed = 0;
   for (const u of users) {
-    const related = `guide:${u.id}`;
+    const related = everyone ? `guide:${u.id}` : `guide-req${req.id}:${u.id}`;
     if (!DRY && await alreadySent('guide', related)) { skipped++; continue; }
     const lang = u.language || 'fr';
     const tl = (k, v = {}) => t(k, v, lang);
@@ -446,16 +449,28 @@ async function guideMailing() {
     try {
       const res = await deliver({ kind: 'guide', related, to: [{ email: u.email, name: u.full_name }], subject, attachments: await guidesFor(lang),
         html: wrap({ title: tl('mailGuideTitle'), preheader: subject, body, lang, appName: tl('appName'), footerNote: tl('mailFooterAuto') }) });
-      if (res.sent) sent++;
-    } catch (e) { log(`guide → ${u.email} failed: ${e.message}`); }
+      if (res.sent) sentTo.push(...res.to);
+    } catch (e) { failed++; log(`guide → ${u.email} failed: ${e.message}`); }
   }
-  log(`guide: ${sent} sent, ${skipped} already had it, ${users.length} active users with an e-mail address`);
+  log(`guide request ${req.id}: ${sentTo.length} sent, ${skipped} already had it, ${failed} failed, ${users.length} people`);
+  if (DRY) return;
+  await sb.from('email_requests').update({ status: failed ? 'error' : 'sent', error: failed ? `${failed} failed (see the job log)` : null,
+    recipients: sentTo, sent_at: new Date().toISOString() }).eq('id', req.id);
+}
+async function processGuides() {
+  for (const req of must(await sb.from('email_requests').select('*').eq('kind', 'guide').eq('status', 'queued').order('created_at').limit(20))) {
+    try { await guideRequest(req); }
+    catch (e) {
+      log(`guide request ${req.id} failed: ${e.message}`);
+      if (!DRY) await sb.from('email_requests').update({ status: 'error', error: String(e.message).slice(0, 500) }).eq('id', req.id);
+    }
+  }
 }
 
-if (args.force === 'guide') { await guideMailing(); log('done'); process.exit(0); }
 await processMinutes();
 await processAccounts();
 await processActionReminders();
+await processGuides();
 await sapImport().catch((e) => log(`SAP import failed: ${e.message}`));
 if (!REQUEST) { await reminders(); await weekly(); }
 log('done');

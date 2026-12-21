@@ -1975,3 +1975,7 @@ create table if not exists public.app_files (
 );
 alter table public.app_files enable row level security;
 revoke all on public.app_files from anon, authenticated;
+-- User guide e-mails: email_requests kind 'guide' (to_users empty = everyone once; set = only them, e.g. a test).
+-- Inserted by an administrator in the SQL Editor; the e-mail job sends them.
+alter table public.email_requests drop constraint if exists email_requests_kind_check;
+alter table public.email_requests add constraint email_requests_kind_check check (kind in ('minutes','welcome','temp_password','reset','sap_import','action_reminder','guide'));
