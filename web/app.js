@@ -3,7 +3,7 @@ import { t, getLang, setLang, LANGS, LANG_NAMES, locale } from './i18n.js';
 import {
   configured, sb, $app, state, setRouter, icon, esc, initials, isoDate, today, addDays, EMAIL_RE,
   fmtDate, fmtDateTime, toast, errText, fail, busy, q, validate, isAdmin, activeProjects, projectById, managedProjects,
-  render, langRow, bindLang, openDialog, dialogHead, clearMemberCache, canManage, isMeetingOwner, canSeeKpis, kpiProjectIds, projectLabel, statusBadge, prioBadge, typeBadge, globalProject, blocsOf, confirmDialog, LATE_OLD_DAYS,
+  render, langRow, bindLang, openDialog, dialogHead, clearMemberCache, canManage, isMeetingOwner, canSeeKpis, kpiProjectIds, projectLabel, statusBadge, prioBadge, typeBadge, globalProject, blocsOf, confirmDialog, LATE_OLD_DAYS, MINE_KINDS, relatedToMe, loadMyMeetingIds,
 } from './core.js';
 import { dashboardSap, sapSetupDialog } from './sap.js';
 import { importUsersDialog, exportUsers, welcomeDialog } from './users-import.js';
@@ -203,6 +203,9 @@ function tempPassword() {
 }
 
 // ───────── Dashboard ─────────
+// Tab of "My actions" on the home page (remembered on this device).
+const myKind = () => { let v = ''; try { v = localStorage.getItem('myKind') || ''; } catch { /* private mode */ } return MINE_KINDS.includes(v) ? v : '1'; };
+const setMyKind = (v) => { try { localStorage.setItem('myKind', v); } catch { /* private mode */ } };
 async function renderDashboard() {
   const projects = activeProjects();
   const G = globalProject();
@@ -220,7 +223,7 @@ async function renderDashboard() {
       <a class="btn primary" id="heroBtn" href="#/meetings" hidden></a>
     </div></div>`;
   if (!projects.length) return render('dashboard', head + `<div class="card empty">${icon('layers')}<p>${esc(t('noProjects'))}</p></div>`);
-  const pq = sel ? `&project=${sel.join(',')}` : '';
+  const pq = `&mine=1${sel ? `&project=${sel.join(',')}` : ''}`; // the home page counts actions related to me only
   const tiles = [
     ['open', 'open', t('openActions'), `#/actions?status=open,in_progress,waiting${pq}`],
     ['late', 'late', t('overdue'), `#/actions?overdue=1${pq}`],
@@ -232,7 +235,9 @@ async function renderDashboard() {
     <section class="kpis" aria-label="${esc(t('keyFigures'))}">${tiles.map(([k, ic, lbl, href]) => `<a class="kpi${k === 'late' ? ' late' : ''}" href="${href}"><div class="kpi-top">${icon(ic)}<span>${esc(lbl)}</span></div><div class="kpi-val" id="kpi-${k}">…</div>${k === 'late' ? '<div class="kpi-sub" id="kpi-late-sub"></div>' : ''}</a>`).join('')}</section>
     <section id="dashAttn" class="attn" aria-labelledby="attnH" hidden></section>
     <div class="dash-row">
-      <section><div class="sec-head"><h2 class="section-title">${esc(t('myOpen'))}</h2><a class="small" href="#/actions?owner=me&status=open,in_progress,waiting">${esc(t('seeAll'))}</a></div><div id="myActions" class="panel-list">${skeleton(3)}</div></section>
+      <section><div class="sec-head"><h2 class="section-title">${esc(t('myActions'))}</h2><a class="small" id="mySeeAll" href="#/actions?mine=1&status=open,in_progress,waiting${pq.replace('&mine=1', '')}">${esc(t('seeAll'))}</a></div>
+        <div class="seg mini my-seg" role="radiogroup" aria-label="${esc(t('myActions'))}">${MINE_KINDS.map((k) => `<label><input type="radio" name="mykind" value="${k}" ${k === myKind() ? 'checked' : ''}><span>${esc(t(`mineTab_${k}`))} <b class="my-n num" id="myn-${k}"></b></span></label>`).join('')}</div>
+        <div id="myActions" class="panel-list">${skeleton(3)}</div></section>
       <section><div class="sec-head"><h2 class="section-title">${esc(t('upcomingMeetings'))}</h2><a class="small" href="#/meetings">${esc(t('seeAll'))}</a></div><div id="nextMeetings" class="panel-list">${skeleton(3)}</div></section>
     </div>
     <section id="dashSap" class="dash-block" hidden></section>
@@ -246,7 +251,8 @@ async function renderDashboard() {
   });
 
   // With projects (or JPH common) ticked, the figures count those levels' own actions only.
-  const base = () => { let x = sb.from('actions_view').select('id', { count: 'exact', head: true }); if (sel) x = x.in('project_id', sel); return x; };
+  await loadMyMeetingIds().catch((e) => console.warn(e));
+  const base = () => { let x = relatedToMe(sb.from('actions_view').select('id', { count: 'exact', head: true })); if (sel) x = x.in('project_id', sel); return x; };
   const openSt = ['open', 'in_progress', 'waiting'];
   const queries = {
     open: base().in('status', openSt),
@@ -262,14 +268,26 @@ async function renderDashboard() {
     if (error) console.warn(error);
   }));
   const attn = dashboardAttention(sel, base).catch((e) => console.warn(e));
-  // My actions: what I own in the ticked projects (everything when nothing is ticked).
-  let mine = sb.from('actions_view').select('*').eq('owner_id', p.id).in('status', openSt).order('due_date', { ascending: true, nullsFirst: false }).limit(6);
-  if (sel) mine = mine.in('project_id', sel);
+  // My actions: open actions related to me (own / created / raised in my meetings), one tab per kind, in the ticked projects.
+  const myCounts = Promise.all(MINE_KINDS.map(async (k) => {
+    let x = relatedToMe(sb.from('actions_view').select('id', { count: 'exact', head: true }).in('status', openSt), k); if (sel) x = x.in('project_id', sel);
+    const { count } = await x; const el = document.getElementById(`myn-${k}`); if (el) el.textContent = count ?? '';
+  })).catch((e) => console.warn(e));
+  const showMine = async () => {
+    const k = myKind();
+    let x = relatedToMe(sb.from('actions_view').select('*').in('status', openSt), k).order('due_date', { ascending: true, nullsFirst: false }).limit(8);
+    if (sel) x = x.in('project_id', sel);
+    const rows = await q(x);
+    const ma = document.getElementById('myActions'); if (!ma) return;
+    const all = document.getElementById('mySeeAll'); if (all) all.href = `#/actions?mine=${k}&status=open,in_progress,waiting${pq.replace('&mine=1', '')}`;
+    ma.innerHTML = rows.length ? rows.map((a) => actionRow(a)).join('') : `<div class="card flat empty small${state.refreshing || k !== '1' ? '' : ' all-done'}">${icon('done')}<p>${esc(t(k === '1' ? 'noOpenMine' : 'noOpenKind'))}</p></div>`;
+    bindActionCards(ma, renderDashboard);
+  };
+  $app.querySelectorAll('[name=mykind]').forEach((r) => (r.onchange = () => { setMyKind(r.value); showMine(); }));
   let next = sb.from('meetings').select('*').neq('status', 'closed').gte('starts_at', new Date(Date.now() - 12 * 3600e3).toISOString()).order('starts_at').limit(5);
   if (sel) next = next.in('project_id', sel);
-  const [mineRows, nextRows] = await Promise.all([q(mine), q(next)]);
-  const ma = document.getElementById('myActions'), nm = document.getElementById('nextMeetings');
-  if (ma) { ma.innerHTML = mineRows.length ? mineRows.map((a) => actionRow(a)).join('') : `<div class="card flat empty small${state.refreshing ? "" : " all-done"}">${icon('done')}<p>${esc(t('noOpenMine'))}</p></div>`; bindActionCards(ma, renderDashboard); }
+  const [nextRows] = await Promise.all([q(next), showMine(), myCounts]);
+  const nm = document.getElementById('nextMeetings');
   const hb = document.getElementById('heroBtn'), runnable = nextRows.find((m) => isMeetingOwner(m)) || nextRows.find((m) => m.status === 'in_progress');
   if (hb && runnable) { hb.hidden = false; hb.href = runnable.status === 'in_progress' ? `#/run/${runnable.id}` : `#/meeting/${runnable.id}`; hb.innerHTML = `${icon(runnable.status === 'in_progress' ? 'screen' : 'play')}${esc(runnable.status === 'in_progress' ? t(isMeetingOwner(runnable) ? 'resumeMeeting' : 'followMeeting') : t('openNextMeeting', { t: runnable.title }))}`; }
   if (nm) nm.innerHTML = nextRows.length ? nextRows.map((m) => `<a class="list-card" href="#/meeting/${m.id}">
@@ -294,7 +312,7 @@ async function renderDashboard() {
 async function dashboardAttention(sel, base) {
   const box = document.getElementById('dashAttn');
   if (!box) return;
-  const oldTo = addDays(today(), -(LATE_OLD_DAYS + 1)), pq = sel ? `&project=${sel.join(',')}` : '';
+  const oldTo = addDays(today(), -(LATE_OLD_DAYS + 1)), pq = `&mine=1${sel ? `&project=${sel.join(',')}` : ''}`;
   const review = state.settings?.email_minutes !== false && state.settings?.minutes_review !== false;
   let closed = sb.from('meetings').select('*').eq('status', 'closed').gte('closed_at', new Date(Date.now() - 60 * 864e5).toISOString()).order('closed_at', { ascending: false }).limit(50);
   let stale = sb.from('meetings').select('*').eq('status', 'planned').lt('starts_at', new Date(Date.now() - 12 * 3600e3).toISOString()).order('starts_at', { ascending: false }).limit(50);

@@ -121,6 +121,25 @@ export function statusBadge(a) {
   const late = a.overdue ?? (['open', 'in_progress', 'waiting'].includes(a.status) && a.due_date && a.due_date < today());
   return `<span class="badge st-${a.status}">${icon(ST_ICON[a.status])}${esc(statusLabel(a.status))}</span>${late ? ` ${lateBadge(a.due_date)}` : ''}`;
 }
+// "Related to me" (home page and the Actions filter `mine`): actions I own, I created, or raised in a meeting I chair or own.
+// kind: '1' = any of them, 'own', 'created', 'meetings'. Call loadMyMeetingIds() first (cached for a minute).
+export const MINE_KINDS = ['1', 'own', 'created', 'meetings'];
+let myMeetings = { at: 0, ids: [] };
+export async function loadMyMeetingIds(force = false) {
+  if (!force && Date.now() - myMeetings.at < 60e3) return myMeetings.ids;
+  const u = state.profile.id;
+  const rows = await q(sb.from('meetings').select('id').or(`chair_id.eq.${u},owner_ids.cs.{${u}}`).limit(2000));
+  myMeetings = { at: Date.now(), ids: rows.map((r) => r.id) };
+  return myMeetings.ids;
+}
+export function relatedToMe(x, kind = '1') {
+  const u = state.profile.id, ids = myMeetings.ids;
+  if (kind === 'own') return x.eq('owner_id', u);
+  if (kind === 'created') return x.eq('created_by', u);
+  if (kind === 'meetings') return ids.length ? x.in('meeting_id', ids) : x.eq('meeting_id', '00000000-0000-0000-0000-000000000000');
+  return x.or([`owner_id.eq.${u}`, `created_by.eq.${u}`, ...(ids.length ? [`meeting_id.in.(${ids.join(',')})`] : [])].join(','));
+}
+
 // Overdue by age: 1 = up to 7 days (bright), 2 = 8–30 days, 3 = over 30 days ("to review": quieter, so recent delays stand out).
 export const LATE_OLD_DAYS = 30;
 export const lateLevel = (due) => { const n = daysLate(due); return n > LATE_OLD_DAYS ? 3 : n > 7 ? 2 : 1; };

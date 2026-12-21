@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import {
   sb, state, icon, esc, today, pickerSearch, personChecks, bindPickers, toast, busy, q, validate, render, openDialog, dialogHead, confirmDialog,
   canManage, isAdmin, activeProjects, managedProjects, projectById, personName, projectMembers,
-  fmtDate, fmtDateTime, statusBadge, prioBadge, typeBadge, statusLabel, prioLabel, STATUSES, PRIORITIES, addDays, daysLate, lateLevel, lateText, errText,
+  fmtDate, fmtDateTime, statusBadge, prioBadge, typeBadge, statusLabel, prioLabel, STATUSES, PRIORITIES, addDays, daysLate, lateLevel, lateText, errText, MINE_KINDS, relatedToMe, loadMyMeetingIds,
   levelHtml, globalProject, isGlobal, blocsOf, blocChecks, readBlocs, blocName, seriesFor, seriesName, seriesLabel,
   categoryName, activeCategories, categoryTag,
 } from './core.js';
@@ -12,7 +12,7 @@ import { importActionsDialog } from './actions-import.js';
 import { live, skeleton, motionOk } from './core.js';
 
 const OPEN = ['open', 'in_progress', 'waiting'];
-const FILTER_KEYS = ['q', 'project', 'cat', 'series', 'level', 'owner', 'status', 'priority', 'overdue', 'due_from', 'due_to', 'closed_from', 'meeting', 'view', 'group'];
+const FILTER_KEYS = ['q', 'project', 'cat', 'series', 'level', 'mine', 'owner', 'status', 'priority', 'overdue', 'due_from', 'due_to', 'closed_from', 'meeting', 'view', 'group'];
 const GROUPS = ['series', 'project', 'category', 'owner', 'none'];
 const PROJ_KEY = 'actProjects'; // remembered project ticks (this device)
 
@@ -61,6 +61,7 @@ function buildQuery(f) {
     else if (jph) x = x.eq('is_global', true);
   }
   if (f.series) x = f.series === 'none' ? x.is('series_id', null) : x.eq('series_id', Number(f.series));
+  if (MINE_KINDS.includes(f.mine)) x = relatedToMe(x, f.mine);
   if (f.owner) x = f.owner === 'none' ? x.is('owner_id', null) : x.eq('owner_id', f.owner === 'me' ? state.profile.id : f.owner);
   if (f.status) x = x.in('status', f.status.split(','));
   if (f.priority) x = x.in('priority', f.priority.split(','));
@@ -82,6 +83,7 @@ export function describeFilters(f) {
   if (f.cat) parts.push(`${t('category')}: ${f.cat.split(',').map((v) => (v === 'none' ? t('noCategory') : categoryName(Number(v)) || '?')).join(', ')}`);
   if (f.series) parts.push(`${t('seriesOne')}: ${f.series === 'none' ? t('noSeriesAction') : seriesName(Number(f.series)) || '?'}`);
   if (f.level) parts.push(`${t('level')}: ${f.level.split(',').map((v) => (v === 'jph' ? t('jphLevel') : blocName(Number(v)))).join(', ')}`);
+  if (MINE_KINDS.includes(f.mine)) parts.push(t(`mine_${f.mine}`));
   if (f.owner) parts.push(`${t('owner')}: ${f.owner === 'me' ? personName(state.profile.id) : f.owner === 'none' ? t('unassigned') : personName(f.owner)}`);
   if (f.status) parts.push(`${t('status')}: ${f.status.split(',').map(statusLabel).join(', ')}`);
   if (f.priority) parts.push(`${t('priority')}: ${f.priority.split(',').map(prioLabel).join(', ')}`);
@@ -128,6 +130,7 @@ export async function renderActions(params) {
       <label class="field"><span class="lbl">${esc(t('seriesOne'))}</span>${sel('series', seriesOpts(), f.series)}</label>
       ${view === 'list' ? `<label class="field"><span class="lbl">${esc(t('groupList'))}</span>${sel('group', GROUPS.map((g) => [g === 'series' ? '' : g, t(`grp_${g}`)]), f.group || '')}</label>` : ''}
       <div id="levelBox" style="display:contents">${levelChips(f, projects)}</div>
+      <label class="field"><span class="lbl">${esc(t('mineLbl'))}</span>${sel('mine', [['', t('all')], ...MINE_KINDS.map((k) => [k, t(`mine_${k}`)])], f.mine)}</label>
       <label class="field"><span class="lbl">${esc(t('owner'))}</span>${sel('owner', [['', t('all')], ['me', t('me')], ['none', t('unassigned')], ...owners.map((p) => [p.id, p.full_name || p.username])], f.owner)}</label>
       <label class="field"><span class="lbl">${esc(t('priority'))}</span>${sel('priority', [['', t('all')], ...PRIORITIES.map((p) => [p, prioLabel(p)])], f.priority)}</label>
       <label class="field"><span class="lbl">${esc(t('dueFrom'))}</span><input class="input" type="date" name="due_from" value="${esc(f.due_from || '')}"></label>
@@ -148,7 +151,7 @@ export async function renderActions(params) {
     document.getElementById('activeF').textContent = desc.length ? `${t('filtersOn')}: ${desc.join(' · ')}` : '';
     const fc = document.getElementById('fCount'); fc.hidden = !desc.length; fc.textContent = desc.length;
     const list = document.getElementById('list');
-    try { rows = view === 'list' ? await q(buildQuery(f)) : await boardRows(f, view); }
+    try { if (f.mine) await loadMyMeetingIds(); rows = view === 'list' ? await q(buildQuery(f)) : await boardRows(f, view); }
     catch (e) { list.innerHTML = `<div class="card empty">${esc(String(e.message || e))}</div>`; return; }
     document.getElementById('count').textContent = t('nActions', { n: rows.length });
     if (view !== 'list') { list.innerHTML = board(rows, view, projects.length > 1); bindBoard(list, rows, view, load); return; }

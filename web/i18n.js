@@ -13,7 +13,7 @@ const T = {
     admin: 'Admin', more: 'More', menu: 'Menu', myAccount: 'My account', mainNav: 'Main navigation',
     // dashboard
     hello: 'Hello {n}', openActions: 'Open actions', overdue: 'Overdue', dueThisWeek: 'Due in the next 7 days',
-    closedThisMonth: 'Closed this month', sapQueue: 'SAP queue', myOpen: 'My open actions',
+    closedThisMonth: 'Closed this month', sapQueue: 'SAP queue', myOpen: 'My open actions', myActions: 'My actions', mineLbl: 'Related to me', mine_1: 'Related to me', mine_own: 'I own', mine_created: 'I created', mine_meetings: 'From my meetings', mineTab_1: 'All', mineTab_own: 'I own', mineTab_created: 'I created', mineTab_meetings: 'My meetings', noOpenKind: 'Nothing open here.',
     allProjects: 'All my projects', project: 'Project', projects: 'Projects',
     noProjects: 'You are not a member of any project yet. Ask your administrator.',
     comingNext: 'Coming in the next build', comingMeetings: 'Meeting series, agenda, meeting mode and minutes.',
@@ -59,7 +59,7 @@ const T = {
     dashboard: 'Tableau de bord', meetings: 'Réunions', actions: 'Actions', myActions: 'Mes actions',
     admin: 'Admin', more: 'Plus', menu: 'Menu', myAccount: 'Mon compte', mainNav: 'Navigation principale',
     hello: 'Bonjour {n}', openActions: 'Actions ouvertes', overdue: 'En retard', dueThisWeek: 'Échéance sous 7 jours',
-    closedThisMonth: 'Clôturées ce mois-ci', sapQueue: 'File SAP', myOpen: 'Mes actions ouvertes',
+    closedThisMonth: 'Clôturées ce mois-ci', sapQueue: 'File SAP', myOpen: 'Mes actions ouvertes', myActions: 'Mes actions', mineLbl: 'Me concernant', mine_1: 'Me concernent', mine_own: 'Dont je suis responsable', mine_created: 'Créées par moi', mine_meetings: 'Issues de mes réunions', mineTab_1: 'Toutes', mineTab_own: 'Responsable', mineTab_created: 'Créées', mineTab_meetings: 'Mes réunions', noOpenKind: 'Rien d’ouvert ici.',
     allProjects: 'Tous mes projets', project: 'Projet', projects: 'Projets',
     noProjects: "Vous n'êtes membre d'aucun projet pour le moment. Contactez votre administrateur.",
     comingNext: 'Dans la prochaine version', comingMeetings: 'Séries de réunions, ordre du jour, mode réunion et comptes rendus.',
