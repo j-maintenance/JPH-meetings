@@ -33,6 +33,7 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
 - `actions_view` adds project, owner, meeting and the computed `overdue` flag.
 - Error codes raised by SQL (`NOT_ALLOWED`, `LAST_ADMIN`, …) are translated in `web/i18n.js`.
 - Re-running `supabase/schema.sql` is safe and never changes users or passwords.
+  A new `email_requests.kind` must be added to every `email_requests_kind_check` in the file (an older, shorter list breaks the re-run).
 - Front end is split in ES modules: `core.js` (client, state, icons, helpers, shell, dialogs), `app.js` (router,
   login, dashboard, account, admin), `meetings.js` (series, meetings, meeting mode), `actions.js` (list, dialog),
   `exports.js` (Excel via ExcelJS, PDF via jsPDF + autotable, Word via docx — loaded on demand from jsDelivr).

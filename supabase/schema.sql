@@ -1053,9 +1053,10 @@ end $$;
 -- A password set by an administrator is temporary: the user must choose their own at the next sign-in.
 alter table public.profiles add column if not exists must_change_password boolean not null default false;
 
+-- (Every kind is listed each time this constraint is set in this file: a shorter list fails on re-run when newer rows exist.)
 -- E-mail requests now also carry account e-mails (welcome / new temporary password / reset link).
 alter table public.email_requests drop constraint if exists email_requests_kind_check;
-alter table public.email_requests add constraint email_requests_kind_check check (kind in ('minutes','welcome','temp_password','reset'));
+alter table public.email_requests add constraint email_requests_kind_check check (kind in ('minutes','welcome','temp_password','reset','sap_import','action_reminder','guide'));
 alter table public.email_requests alter column meeting_id drop not null;
 alter table public.email_requests add column if not exists user_id uuid references public.profiles(id) on delete cascade;
 
@@ -1231,7 +1232,7 @@ grant usage, select on all sequences in schema public to authenticated, service_
 
 -- "Import now" (administrators, chairs and planners): queues a request the e-mail job picks up at once.
 alter table public.email_requests drop constraint if exists email_requests_kind_check;
-alter table public.email_requests add constraint email_requests_kind_check check (kind in ('minutes','welcome','temp_password','reset','sap_import'));
+alter table public.email_requests add constraint email_requests_kind_check check (kind in ('minutes','welcome','temp_password','reset','sap_import','action_reminder','guide'));
 create or replace function public.request_sap_import() returns bigint
 language plpgsql security definer set search_path = public as $$
 declare v_id bigint;
@@ -1701,7 +1702,7 @@ alter table public.email_requests add column if not exists action_id uuid refere
 alter table public.email_requests add column if not exists message text;
 alter table public.email_requests add column if not exists to_users uuid[];
 alter table public.email_requests drop constraint if exists email_requests_kind_check;
-alter table public.email_requests add constraint email_requests_kind_check check (kind in ('minutes','welcome','temp_password','reset','sap_import','action_reminder'));
+alter table public.email_requests add constraint email_requests_kind_check check (kind in ('minutes','welcome','temp_password','reset','sap_import','action_reminder','guide'));
 
 create or replace function public.can_remind_action(p_action uuid) returns boolean
 language sql stable security definer set search_path = public as $$
