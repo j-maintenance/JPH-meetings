@@ -3,8 +3,9 @@ import { t, getLang, setLang, LANGS, LANG_NAMES, locale } from './i18n.js';
 import {
   configured, sb, $app, state, setRouter, icon, esc, initials, isoDate, today, addDays, EMAIL_RE,
   fmtDate, fmtDateTime, toast, errText, fail, busy, q, validate, isAdmin, activeProjects, projectById, managedProjects,
-  render, langRow, bindLang, openDialog, dialogHead, clearMemberCache, canManage, isMeetingOwner, canSeeKpis, kpiProjectIds, projectLabel, statusBadge, prioBadge, typeBadge, globalProject, blocsOf, confirmDialog, LATE_OLD_DAYS, relatedToMe,
+  render, langRow, bindLang, openDialog, dialogHead, clearMemberCache, canManage, isMeetingOwner, canSeeKpis, kpiProjectIds, commProjectIds, projectLabel, statusBadge, prioBadge, typeBadge, globalProject, blocsOf, confirmDialog, LATE_OLD_DAYS, relatedToMe,
 } from './core.js';
+import { renderComms } from './comms.js';
 import { dashboardSap, sapSetupDialog } from './sap.js';
 import { importUsersDialog, exportUsers, welcomeDialog } from './users-import.js';
 import { renderMeetings, renderSeries, renderMeeting, renderRun } from './meetings.js';
@@ -80,6 +81,7 @@ async function route() {
     if (page === 'run' && sub) return await renderRun(sub);
     if (page === 'actions') return await renderActions(params, path === lastPath);
     if (page === 'kpis') { if (!canSeeKpis()) { location.hash = '#/'; return; } return await renderKpis(params); }
+    if (page === 'comms') { if (!commProjectIds().length) { location.hash = '#/'; return; } return await renderComms(params); }
     if (page === 'me') return renderMe();
     if (page === 'admin' && isAdmin()) return await renderAdmin(sub || 'projects');
     return await renderDashboard();
@@ -506,6 +508,7 @@ async function adminUsers(pane) {
         <span class="row wrap small" style="margin-top:4px">${u.role === 'admin' ? `<span class="badge admin">${icon('shield')}${esc(t('roleAdmin'))}</span>` : ''}
         ${rolesOf(u.id).map((m) => `<span class="badge">${esc(code(m.project_id))} · ${esc(roleName[m.role])}</span>`).join('')}
         ${u.role !== 'admin' && rolesOf(u.id).some((m) => m.can_see_kpis) ? `<span class="badge">${icon('chart')}${esc(t('kpis'))}</span>` : ''}
+        ${u.role !== 'admin' && rolesOf(u.id).some((m) => m.can_see_comms) ? `<span class="badge">${icon('mail')}${esc(t('cmNav'))}</span>` : ''}
         ${state.groups.filter((g) => gm.some((m) => m.group_id === g.id && m.user_id === u.id)).map((g) => `<span class="badge grp">${icon('users')}${esc(g.name)}</span>`).join('')}
         ${u.active ? '' : `<span class="badge off">${esc(t('inactive'))}</span>`}</span></span>
       <span class="small muted" style="white-space:nowrap">${esc(t('edit'))}</span></button>`;
@@ -613,6 +616,8 @@ function groupsDialog(onDone) {
 function userDialog(u, roles, pane) {
   const roleOf = (pid) => roles.find((r) => r.project_id === pid)?.role || '';
   const kpiOf = (pid) => Boolean(roles.find((r) => r.project_id === pid)?.can_see_kpis);
+  // Client communications tick; Managers always have it.
+  const commOf = (pid) => Boolean(roles.find((r) => r.project_id === pid)?.can_see_comms);
   const opts = (pid) => [['', t('notMember')], ['member', t('roleMember')], ['planner', t('rolePlanner')], ['chair', t('roleChair')], ['manager', t('roleManager')]]
     .map(([v, l]) => `<option value="${v}" ${roleOf(pid) === v ? 'selected' : ''}>${esc(l)}</option>`).join('');
   const self = u && u.id === state.profile.id;
@@ -637,8 +642,9 @@ function userDialog(u, roles, pane) {
       <p class="small muted" style="margin-bottom:var(--s3)">${esc(t('roleHelp'))} ${esc(t('jphRoleHint'))}</p>
       <div class="member-grid">${[...state.projects.filter((p) => !p.is_global), ...state.projects.filter((p) => p.is_global)].map((p) => `<div class="row${p.is_global ? ' jph-role' : ''}"><span><strong>${esc(p.code)}</strong> <span class="muted small">${esc(p.is_global ? t('jphAllProjects') : p.name)}</span></span>
         <span class="row" style="gap:var(--s3)"><label class="check small" title="${esc(t('kpiTickHint'))}"><input type="checkbox" data-kpi="${p.id}" ${kpiOf(p.id) ? 'checked' : ''} ${roleOf(p.id) ? '' : 'disabled'}><span>${icon('chart')}${esc(t('kpis'))}</span></label>
+        <label class="check small" title="${esc(t('cmTickHint'))}"><input type="checkbox" data-comm="${p.id}" ${commOf(p.id) || roleOf(p.id) === 'manager' ? 'checked' : ''} ${roleOf(p.id) && roleOf(p.id) !== 'manager' ? '' : 'disabled'}><span>${icon('mail')}${esc(t('cmNav'))}</span></label>
         <label class="sr" for="pr-${p.id}">${esc(t('role'))} ${esc(p.code)}</label><select class="input" id="pr-${p.id}" data-project="${p.id}">${opts(p.id)}</select></span></div>`).join('') || `<p class="muted small">${esc(t('noResults'))}</p>`}</div>
-      <p class="small muted" style="margin-top:var(--s2)">${esc(t('canSeeKpisHint'))}</p>
+      <p class="small muted" style="margin-top:var(--s2)">${esc(t('canSeeKpisHint'))} ${esc(t('cmTicksHint'))}</p>
     </fieldset>
     <div class="dialog-foot">${u && !self ? `<button class="btn danger" type="button" id="delUser" style="margin-inline-end:auto">${icon('trash')}${esc(t('delete'))}</button>` : ''}<button class="btn" type="button" data-close>${esc(t('cancel'))}</button><button class="btn primary" type="submit">${esc(t('save'))}</button></div></form>`, (d) => {
     const f = d.querySelector('form');
@@ -646,6 +652,8 @@ function userDialog(u, roles, pane) {
     f.querySelectorAll('[data-project]').forEach((sel) => sel.addEventListener('change', () => {
       const k = f.querySelector(`[data-kpi="${sel.dataset.project}"]`); if (!k) return;
       k.disabled = !sel.value; if (!sel.value) k.checked = false; if (sel.value === 'manager') k.checked = true;
+      const m = f.querySelector(`[data-comm="${sel.dataset.project}"]`);
+      m.disabled = !sel.value || sel.value === 'manager'; m.checked = sel.value === 'manager' || (Boolean(sel.value) && commOf(Number(sel.dataset.project)));
     }));
     d.querySelector('#delUser')?.addEventListener('click', async () => {
       if (!(await confirmDialog(t('confirmDeleteUser', { n: u.full_name || u.username }), t('delete'), true))) return;
@@ -703,9 +711,12 @@ function userDialog(u, roles, pane) {
         }
         // A password set here is temporary: the user changes it at the next sign-in (except your own).
         // Project roles: only write what changed.
-        const wanted = [...f.querySelectorAll('[data-project]')].map((s) => ({ project_id: Number(s.dataset.project), role: s.value, can_see_kpis: Boolean(f.querySelector(`[data-kpi="${s.dataset.project}"]`)?.checked) }));
+        const commTick = (pid) => { const b = f.querySelector(`[data-comm="${pid}"]`); return b.disabled ? commOf(Number(pid)) : b.checked; }; // Manager: the stored tick is left as it was
+        const wanted = [...f.querySelectorAll('[data-project]')].map((s) => ({ project_id: Number(s.dataset.project), role: s.value, can_see_kpis: Boolean(f.querySelector(`[data-kpi="${s.dataset.project}"]`)?.checked), can_see_comms: commTick(s.dataset.project) }));
         const removed = wanted.filter((w) => !w.role && roleOf(w.project_id)).map((w) => w.project_id);
-        const upserts = wanted.filter((w) => w.role && (w.role !== roleOf(w.project_id) || w.can_see_kpis !== kpiOf(w.project_id))).map((w) => ({ ...w, user_id: uid }));
+        const upserts = wanted.filter((w) => w.role && (w.role !== roleOf(w.project_id) || w.can_see_kpis !== kpiOf(w.project_id) || w.can_see_comms !== commOf(w.project_id))).map((w) => ({ ...w, user_id: uid }));
+        // Nobody ticked: leave the column out, so users can still be saved before the Build 35 SQL is run.
+        if (!upserts.some((w) => w.can_see_comms !== commOf(w.project_id))) upserts.forEach((w) => delete w.can_see_comms);
         if (removed.length) { const r = await sb.from('project_members').delete().eq('user_id', uid).in('project_id', removed); if (r.error) throw r.error; }
         if (upserts.length) { const r = await sb.from('project_members').upsert(upserts, { onConflict: 'project_id,user_id' }); if (r.error) throw r.error; }
         let mailed = false;

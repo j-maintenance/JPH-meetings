@@ -603,6 +603,38 @@ Object.assign(T.fr, {
   confirmCloseLeft: "{n} actions ouvertes n'ont pas été revues. Clôturer quand même ?", meetingClosed: 'Réunion clôturée. Le compte rendu est prêt à télécharger.',
 });
 
+// Client communications (Build 35)
+Object.assign(T.en, {
+  cmNav: 'Client', cmTitle: 'Client communications', cmNew: 'Log a communication', cmCount: '{n} communication(s)', cmCountMax: 'The first {n} are shown: use the filters to narrow the list',
+  cmEmpty: 'Nothing logged yet. Log the first e-mail, letter or call with the client.', cmNoMatch: 'No communication matches these filters.', cmSearchPh: 'Subject, contact, reference…',
+  cmDirection: 'Direction', cmDir_in: 'Received', cmDir_out: 'Sent', cmDirL_in: 'Received from the client', cmDirL_out: 'Sent to the client',
+  cmChannel: 'Type', cmCh_email: 'E-mail', cmCh_letter: 'Letter', cmCh_call: 'Phone call', cmCh_meeting: 'Meeting', cmCh_chat: 'Message (WhatsApp, Teams)', cmCh_other: 'Other',
+  cmDate: 'Date', cmFrom: 'From', cmTo: 'To', cmSubject: 'Subject', cmSummary: 'Summary', cmSummaryPh: 'What was said, asked or agreed',
+  cmContact: 'Client contact', cmContactPh: 'Name, role or department', cmDocRef: 'Document reference', cmDocRefPh: 'Letter or transmittal no.',
+  cmReply: 'Reply', cmNeed_none: 'No reply needed', cmNeed_us: 'We must reply', cmNeed_client: 'Client must reply', cmReplyDue: 'Reply due', cmOwner: 'Followed up by',
+  cmReplied: 'Replied on', cmRepliedHint: 'Leave empty while the reply is awaited.', cmRepliedOn: 'Replied {d}', cmWait_us: 'We must reply', cmWait_client: 'Client must reply', cmBy: 'by {d}',
+  cmTile_us: 'We must reply', cmTile_client: 'Client must reply', cmTile_late: 'Overdue replies', cmTile_mine: 'Replies I follow up', cmTile_replied: 'Replied',
+  cmLogReply: 'Log the reply', cmReplyTo: 'Reply to {r}', cmAnswers: 'Reply to', cmAnsweredBy: 'Answered by',
+  cmLoggedBy: 'logged by {n}, {d}', cmChangedBy: 'changed by {n}, {d}', cmCreated: '{r} logged', cmConfirmDelete: 'Delete {r}? This cannot be undone.',
+  cmFuture: 'This date is in the future.', cmDueBefore: 'This date is before the communication.', cmBeforeOriginal: 'The original is dated {d}.',
+  cmTickHint: 'Client communications of this project: see, log and edit', cmTicksHint: 'Client tick: the Client page (communications with the client) for that project (JPH row: every project). Managers always have it.',
+});
+Object.assign(T.fr, {
+  cmNav: 'Client', cmTitle: 'Communications client', cmNew: 'Consigner un échange', cmCount: '{n} échange(s)', cmCountMax: 'Les {n} premiers sont affichés : utilisez les filtres pour réduire la liste',
+  cmEmpty: "Aucun échange pour l'instant. Consignez le premier e-mail, courrier ou appel avec le client.", cmNoMatch: 'Aucun échange ne correspond à ces filtres.', cmSearchPh: 'Objet, contact, référence…',
+  cmDirection: 'Sens', cmDir_in: 'Reçu', cmDir_out: 'Envoyé', cmDirL_in: 'Reçu du client', cmDirL_out: 'Envoyé au client',
+  cmChannel: 'Type', cmCh_email: 'E-mail', cmCh_letter: 'Courrier', cmCh_call: 'Appel téléphonique', cmCh_meeting: 'Réunion', cmCh_chat: 'Message (WhatsApp, Teams)', cmCh_other: 'Autre',
+  cmDate: 'Date', cmFrom: 'Du', cmTo: 'Au', cmSubject: 'Objet', cmSummary: 'Résumé', cmSummaryPh: 'Ce qui a été dit, demandé ou convenu',
+  cmContact: 'Contact client', cmContactPh: 'Nom, fonction ou service', cmDocRef: 'Référence du document', cmDocRefPh: 'N° de courrier ou de bordereau',
+  cmReply: 'Réponse', cmNeed_none: 'Pas de réponse attendue', cmNeed_us: 'Nous devons répondre', cmNeed_client: 'Le client doit répondre', cmReplyDue: 'Réponse avant le', cmOwner: 'Suivi par',
+  cmReplied: 'Répondu le', cmRepliedHint: 'Laissez vide tant que la réponse est attendue.', cmRepliedOn: 'Répondu le {d}', cmWait_us: 'Nous devons répondre', cmWait_client: 'Le client doit répondre', cmBy: 'avant le {d}',
+  cmTile_us: 'Nous devons répondre', cmTile_client: 'Le client doit répondre', cmTile_late: 'Réponses en retard', cmTile_mine: 'Réponses que je suis', cmTile_replied: 'Répondu',
+  cmLogReply: 'Consigner la réponse', cmReplyTo: 'Réponse à {r}', cmAnswers: 'Réponse à', cmAnsweredBy: 'Réponse reçue / envoyée',
+  cmLoggedBy: 'consigné par {n}, {d}', cmChangedBy: 'modifié par {n}, {d}', cmCreated: '{r} consigné', cmConfirmDelete: 'Supprimer {r} ? Cette action est irréversible.',
+  cmFuture: 'Cette date est dans le futur.', cmDueBefore: "Cette date est antérieure à l'échange.", cmBeforeOriginal: "L'échange d'origine est daté du {d}.",
+  cmTickHint: 'Communications client de ce projet : voir, consigner et modifier', cmTicksHint: 'Case Client : la page Client (échanges avec le client) pour ce projet (ligne JPH : tous les projets). Les Managers y ont toujours accès.',
+});
+
 export const LANGS = ['fr', 'en'];
 export const LANG_NAMES = { fr: 'Français', en: 'English' };
 

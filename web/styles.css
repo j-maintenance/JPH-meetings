@@ -1081,3 +1081,27 @@ html[data-look="soft"] .shell:not(.side-collapsed) .side-head .brand-name { font
 .guide-name { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .guide-name strong[lang=ar] { font-family: 'Noto Sans Arabic', Tahoma, sans-serif; }
 .guide-name .small { white-space: nowrap; }
+
+/* ───────── Client communications ───────── */
+.cm-tiles { margin-bottom: var(--s4); }
+@media (min-width: 760px) { .cm-tiles { grid-template-columns: repeat(4, 1fr); } }
+.cm-tiles .kpi { font: inherit; color: inherit; text-align: start; cursor: pointer; align-content: start; transition: background var(--ease); }
+.cm-tiles .kpi:hover { background: #F8FAFD; }
+.cm-tiles .kpi[aria-pressed="true"] { background: var(--primary-soft); box-shadow: inset 0 -3px 0 var(--primary); }
+.cm-tiles .kpi:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
+.badge.cm-in { background: #E0F2FE; color: #075985; }
+.badge.cm-out { background: #EEF2FF; color: #3730A3; }
+.badge.cm-wait-us { background: #FEF3C7; color: #92400E; }
+.badge.cm-wait-client { background: #EDE9FE; color: #5B21B6; }
+.cm-ch .icon { width: 14px; height: 14px; vertical-align: -2px; margin-inline-end: 4px; }
+.cm-sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; max-width: 520px; }
+#replyBox[hidden] { display: none; }
+.list-card[data-link] .desc, .list-card[data-comm] .desc { display: block; }
+/* Small laptops: with every menu entry the header bar needs the room of the app name and the person's name. */
+@media (min-width: 1024px) and (max-width: 1399px) {
+  .appbar-in { gap: 16px; padding: 0 24px; }
+  .appbar .brand-sep, .appbar .brand-name, .appbar .user-who { display: none; }
+  .top-link { padding: 0 10px; white-space: nowrap; }
+}
+@media (max-width: 420px) { .nav-item { min-width: 0; } .nav-lbl { font-size: 11px; letter-spacing: -.2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } }
+@media (max-width: 639px) { .member-grid .row { flex-wrap: wrap; } }

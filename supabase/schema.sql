@@ -1170,6 +1170,7 @@ begin
      or exists (select 1 from agenda_items where presenter_id = p_user)
      or exists (select 1 from kpi_values where entered_by = p_user)
      or exists (select 1 from sap_values where uploaded_by = p_user)
+     or exists (select 1 from client_comms where p_user in (created_by, updated_by, owner_id))
      or exists (select 1 from email_requests where created_by = p_user) then
     raise exception 'USER_IN_USE';
   end if;
@@ -1189,6 +1190,7 @@ begin
   if exists (select 1 from actions where project_id = p_project)
      or exists (select 1 from meetings where project_id = p_project)
      or exists (select 1 from kpi_values v join project_kpis k on k.id = v.kpi_id where k.project_id = p_project)
+     or exists (select 1 from client_comms where project_id = p_project)
      or exists (select 1 from sap_values v join sap_kpis k on k.id = v.sap_kpi_id where k.project_id = p_project) then
     raise exception 'PROJECT_IN_USE';
   end if;
@@ -1931,6 +1933,117 @@ do $$ begin
   alter table public.meeting_series add constraint meeting_series_monthly_rule_chk
     check (monthly_rule is null or monthly_rule ~ '^(w[1-4L]-[1-7]|d([1-9]|1[0-9]|2[0-8]|L))$');
 exception when duplicate_object then null; end $$;
+
+-- ───────────────────────── Build 35: client communications ─────────────────────────
+-- Log of what was exchanged with the client (e-mail, letter, call, …) and the replies still due, per project.
+-- Access: administrators, the project's Managers, and people ticked "Client" beside the project in Admin › Users
+-- (JPH row = every project). They read, log and edit; deleting: the person who logged it, Managers, administrators.
+alter table public.project_members add column if not exists can_see_comms boolean not null default false;
+alter table public.projects add column if not exists next_comm_no int not null default 0;
+
+create or replace function public.can_see_comms(p_project int) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.can_see_all(p_project) or exists (
+    select 1 from project_members m join projects p on p.id = m.project_id
+     where m.user_id = auth.uid() and m.can_see_comms and (m.project_id = p_project or p.is_global));
+$$;
+
+create table if not exists public.client_comms (
+  id uuid primary key default gen_random_uuid(),
+  project_id int not null references public.projects(id) on delete cascade,
+  number int not null default 0,
+  ref text not null default '',                 -- <PROJECT CODE>-C0001, set by the trigger
+  comm_date date not null default current_date,
+  direction text not null check (direction in ('in','out')),            -- in = received from the client, out = sent
+  channel text not null check (channel in ('email','letter','call','meeting','chat','other')),
+  contact text not null default '' check (length(contact) <= 160),      -- who at the client
+  subject text not null check (length(trim(subject)) between 1 and 200),
+  summary text not null default '' check (length(summary) <= 5000),
+  doc_ref text not null default '' check (length(doc_ref) <= 120),      -- letter / transmittal number
+  reply_from text not null default 'none' check (reply_from in ('none','us','client')),
+  reply_due date,
+  replied_on date,
+  owner_id uuid references public.profiles(id) on delete set null,      -- who follows the reply on our side
+  reply_to uuid references public.client_comms(id) on delete set null,
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_by uuid references public.profiles(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  constraint client_comms_due_chk check (reply_from = 'none' or reply_due is not null),
+  unique (project_id, number)
+);
+create index if not exists client_comms_date on public.client_comms (project_id, comm_date desc);
+create index if not exists client_comms_open on public.client_comms (reply_due) where reply_from <> 'none' and replied_on is null;
+create index if not exists client_comms_reply_to on public.client_comms (reply_to);
+
+-- Reference number, fixed fields, and no leftover reply details when no reply is needed.
+create or replace function public.client_comms_before_write() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_code text; v_no int;
+begin
+  if tg_op = 'INSERT' then
+    -- This runs before the access rule is checked: refuse here, before touching the project's counter.
+    if auth.uid() is not null then
+      if not public.can_see_comms(new.project_id) then raise exception 'NOT_ALLOWED'; end if;
+      new.created_by := auth.uid();
+    end if;
+    if new.reply_to is not null and not exists (select 1 from client_comms where id = new.reply_to and project_id = new.project_id) then
+      raise exception 'NOT_ALLOWED';
+    end if;
+    update projects set next_comm_no = next_comm_no + 1 where id = new.project_id returning code, next_comm_no into v_code, v_no;
+    new.number := v_no;
+    new.ref := v_code || '-C' || lpad(v_no::text, 4, '0');
+    new.created_at := now();
+  else
+    new.id := old.id; new.project_id := old.project_id; new.number := old.number; new.ref := old.ref;
+    new.created_at := old.created_at;
+    -- Only the "on delete set null" of a removed person / entry may clear these.
+    if new.created_by is not null then new.created_by := old.created_by; end if;
+    if new.reply_to is not null then new.reply_to := old.reply_to; end if;
+    new.updated_by := coalesce(auth.uid(), new.updated_by);
+  end if;
+  if new.reply_from = 'none' then new.reply_due := null; new.replied_on := null; new.owner_id := null; end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists client_comms_before_write on public.client_comms;
+create trigger client_comms_before_write before insert or update on public.client_comms
+for each row execute function public.client_comms_before_write();
+
+-- Logging the awaited reply closes the original (ours is sent, the client's is received).
+create or replace function public.client_comms_reply() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.reply_to is not null then
+    update client_comms set replied_on = new.comm_date
+     where id = new.reply_to and replied_on is null
+       and reply_from = case new.direction when 'out' then 'us' else 'client' end;
+  end if;
+  return new;
+end $$;
+drop trigger if exists client_comms_reply on public.client_comms;
+create trigger client_comms_reply after insert on public.client_comms
+for each row execute function public.client_comms_reply();
+
+alter table public.client_comms enable row level security;
+drop policy if exists comms_read on public.client_comms;
+create policy comms_read on public.client_comms for select to authenticated using (public.can_see_comms(project_id));
+drop policy if exists comms_insert on public.client_comms;
+create policy comms_insert on public.client_comms for insert to authenticated with check (public.can_see_comms(project_id));
+drop policy if exists comms_update on public.client_comms;
+create policy comms_update on public.client_comms for update to authenticated using (public.can_see_comms(project_id)) with check (public.can_see_comms(project_id));
+drop policy if exists comms_delete on public.client_comms;
+create policy comms_delete on public.client_comms for delete to authenticated
+  using (public.can_see_comms(project_id) and (created_by = auth.uid() or public.can_see_all(project_id)));
+revoke all on public.client_comms from anon;
+grant select, insert, update, delete on public.client_comms to authenticated;
+grant all on public.client_comms to service_role;
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'client_comms') then
+    alter publication supabase_realtime add table public.client_comms;
+  end if;
+end $$;
 
 -- The e-mail job (secret / service_role key) reads every table and view, including ones added above.
 grant select on all tables in schema public to service_role;

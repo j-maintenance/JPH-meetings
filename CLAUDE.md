@@ -268,3 +268,11 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
 - User guide in the app (2026-12-21): account menu › "User guide" (`guideDialog` in core.js) lists the three PDFs (app language first)
   with Open (signed URL, 10 min, new tab opened inside the click) and Download (`saveBlob`). Storage policy `guides_read`: signed-in
   users read bucket `guides` (schema.sql); the file names are found with `list()` (accepts the `_1` suffix). Texts `userGuide*`, `guide*`.
+- Client communications (Build 35, 2026-12-22): `web/comms.js`, page `#/comms` (menu "Client"), table `client_comms` (ref `<CODE>-C0001` from
+  `projects.next_comm_no`, date, direction in / out, channel, client contact as free text with suggestions, subject, summary, `doc_ref`).
+  Reply: `reply_from` none / us / client, `reply_due` (required when a reply is needed), `owner_id` (who follows it), `replied_on`; open =
+  needed and no `replied_on`. "Log the reply" inserts an entry with `reply_to`; trigger `client_comms_reply` fills the original's
+  `replied_on` when the direction matches. Access `can_see_comms(project)` (RLS) / `commProjectIds()` (core.js): admins, Managers, and
+  the "Client" tick `project_members.can_see_comms` in Admin › Users (JPH row = every project). Those people log and edit everything of the
+  project; delete = author, Manager, admin. Not included (not chosen by the user): attachments, e-mail import, Excel import,
+  links to actions, e-mail reminders. Texts `cm*` in i18n.js.

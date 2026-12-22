@@ -64,6 +64,9 @@ const ICONS = {
   chart: '<rect class="tone" x="3" y="3" width="18" height="18" rx="4"/><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 16v-3.5M12 16V8M16 16v-5.5"/>',
   tag: '<path class="tone" d="M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z"/><path d="M3 12V4.5A1.5 1.5 0 0 1 4.5 3H12l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   chevron: '<path d="m9 6 6 6-6 6"/>',
+  inbox: '<path class="tone" d="M4 14h4l1.5 2.5h5L16 14h4v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 14h4l1.5 2.5h5L16 14h4v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 3.5v7M9 8l3 3 3-3"/>',
+  send: '<path class="tone" d="M20.5 3.5 3.5 10l6.5 3.5z"/><path d="M20.5 3.5 3.5 10l6.5 3.5 3.5 7zM10 13.5l10.5-10"/>',
+  phone: '<path class="tone" d="M6 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4 5.7 2 2 0 0 1 6 3.5z"/><path d="M6 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 6 6l1.5-2 4.5 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4 5.7 2 2 0 0 1 6 3.5z"/>',
   mail: '<rect class="tone" x="3" y="5" width="18" height="14" rx="3"/><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 5.5 8-5.5"/>',
 };
 export const icon = (n) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -201,6 +204,13 @@ export function kpiProjectIds() {
   return all.filter((id) => ticked.some((m) => m.project_id === id));
 }
 export const canSeeKpis = () => kpiProjectIds().length > 0;
+// Client communications: Managers, and people ticked "Client" in Admin › Users (JPH row = every project); admins: all.
+// The JPH level counts as one more project (its own row only).
+export function commProjectIds() {
+  const everywhere = state.memberships.some((m) => m.can_see_comms && isGlobal(m.project_id));
+  return state.projects.filter((p) => p.active && (canSeeAll(p.id) || everywhere || state.memberships.some((m) => m.can_see_comms && m.project_id === p.id)))
+    .sort((a, b) => Number(Boolean(a.is_global)) - Number(Boolean(b.is_global))).map((p) => p.id);
+}
 // Role in a project: its own membership, else the JPH role (a JPH membership = the same role in every project).
 export const myRole = (projectId) => (isAdmin() ? 'admin' : state.memberships.find((m) => m.project_id === projectId)?.role
   || state.memberships.find((m) => state.projects.find((p) => p.id === m.project_id)?.is_global)?.role || null);
@@ -407,6 +417,7 @@ function navItems() {
     ['meetings', '#/meetings', 'calendar', t('meetings')],
     ['actions', '#/actions', 'actions', t('actions')],
     ...(canSeeKpis() ? [['kpis', '#/kpis', 'chart', t('kpis')]] : []),
+    ...(commProjectIds().length ? [['comms', '#/comms', 'mail', t('cmNav')]] : []),
     ...(isAdmin() ? [['admin', '#/admin', 'shield', t('admin')]] : []),
   ];
 }
@@ -655,8 +666,8 @@ function pageEnter(main) {
   clearTimeout(enterTimer); enterTimer = setTimeout(() => main.classList.remove('page-enter'), 2500);
 }
 // Live refresh: rows whose content changed glow softly, so everyone sees what moved.
-const ROW_SEL = '[data-action],[data-fu],[data-meeting-row]';
-const rowKey = (el) => `${el.dataset.action || ''}|${el.dataset.fu || ''}|${el.dataset.meetingRow || ''}`;
+const ROW_SEL = '[data-action],[data-fu],[data-meeting-row],[data-comm]';
+const rowKey = (el) => `${el.dataset.action || ''}|${el.dataset.fu || ''}|${el.dataset.meetingRow || ''}|${el.dataset.comm || ''}`;
 function snapshotRows() {
   const m = new Map();
   $app.querySelectorAll(ROW_SEL).forEach((el) => m.set(rowKey(el), el.textContent.replace(/\s+/g, ' ').trim()));
