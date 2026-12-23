@@ -1276,7 +1276,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 create or replace function public.can_create_meeting(p_project int) returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.is_admin() or coalesce(public.project_role(p_project) = 'chair', false);
+  select public.is_admin() or coalesce(public.project_role(p_project) in ('manager','chair','planner'), false);
 $$;
 grant execute on function public.is_meeting_owner(uuid), public.can_note_meeting(uuid), public.can_create_meeting(int) to authenticated;
 
@@ -1584,7 +1584,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 create or replace function public.can_create_meeting(p_project int) returns boolean
 language sql stable security definer set search_path = public as $$
-  select public.is_admin() or coalesce(public.project_role(p_project) in ('manager','chair'), false);
+  select public.is_admin() or coalesce(public.project_role(p_project) in ('manager','chair','planner'), false);
 $$;
 -- Sees everything of the project: administrators and the project's Managers.
 create or replace function public.can_see_all(p_project int) returns boolean

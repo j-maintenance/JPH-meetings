@@ -103,8 +103,8 @@ summary), daily KPIs and SAP PM performance / quality figures per bloc. Full spe
   (none = JPH-level actions only; `jphBlocChecks`, `meetingProjects`, `projectLabel` in `core.js`; same rule in `jobs/lib/data.mjs`).
 - Meeting owners (`meetings.owner_ids`, series `owner_ids` = usual owners; trigger `meetings_owners` always adds the chair and
   the creator): only owners + admins edit / invite / start / run / close (`is_meeting_owner`); owners + project chairs take
-  notes, decisions, follow-up (`can_note_meeting`; trigger `agenda_notes_only`); new meetings and series: chairs + admins
-  (`can_create_meeting`). Owners who do not manage the project may raise actions in the meeting and review follow-up
+  notes, decisions, follow-up (`can_note_meeting`; trigger `agenda_notes_only`); new meetings and series: managers, chairs,
+  planners + admins (`can_create_meeting`; planners added 2026-12-23, the creator becomes an owner of the meeting). Owners who do not manage the project may raise actions in the meeting and review follow-up
   (`update_action_status` is security definer, scoped to actions the meeting follows up). Meeting mode roles: owner / note /
   view; non-owners follow the owner's current item read-only (`isMeetingOwner`, `canNoteMeeting`, `canCreateMeeting` in core.js).
 - KPI access (Build 22): per membership `project_members.can_see_kpis` ("KPIs" tick beside each project in Admin › Users; JPH row =

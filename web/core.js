@@ -375,7 +375,7 @@ export const seriesFor = (projectId) => state.series.filter((s) => s.active !== 
 export const managedProjects = () => activeProjects().filter((p) => canManage(p.id));
 // Projects a meeting / series can be organised for: the managed projects, plus the JPH level (administrators).
 // New meetings and series: chairs and administrators (JPH level: administrators).
-export const canCreateMeeting = (projectId) => isAdmin() || ['manager', 'chair'].includes(myRole(projectId));
+export const canCreateMeeting = (projectId) => isAdmin() || ['manager', 'chair', 'planner'].includes(myRole(projectId));
 export const meetingProjects = () => [...activeProjects().filter((p) => canCreateMeeting(p.id)), ...(globalProject() && canCreateMeeting(globalProject().id) ? [globalProject()] : [])];
 // Meeting owners edit, invite, start, run and close it; owners and the project's chairs take notes, decisions and actions.
 export const isMeetingOwner = (m) => isAdmin() || (m?.owner_ids || []).includes(state.profile?.id) || m?.chair_id === state.profile?.id;
